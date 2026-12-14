@@ -63,5 +63,7 @@ export function height(x, z) {
   const field = 0.35 * (noise(x * 0.12, z * 0.12) - 0.5) * 2 + 0.18 * (noise(x * 0.5 + 7, z * 0.5) - 0.5)
               - 0.0025 * Math.min(400, Math.max(0, d - 4) ** 2);
   const verge = 0.12 * smooth(ROAD_HALF - 0.2, ROAD_HALF + 0.8, d) * (1 - smooth(ROAD_HALF + 1.5, ROAD_HALF + 5, d));
-  return hill(z) + onRoad * bumps(x, z) + (1 - onRoad) * (field + verge) + onRoad * 0;
+  // past the valley the farmland rolls in long swells toward the mountains
+  const far = smooth(-40, -140, z) * (5 * (noise(x * 0.018 + 4, z * 0.018) - 0.4) + 1.6 * (noise(x * 0.06, z * 0.06 + 9) - 0.5));
+  return hill(z) + onRoad * bumps(x, z) + (1 - onRoad) * (field + verge) + far;
 }

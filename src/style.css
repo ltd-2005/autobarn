@@ -100,10 +100,13 @@ em,i,cite,address{font-style:normal}
   -webkit-mask-size:var(--mask-w,120px) 300%;mask-size:var(--mask-w,120px) 300%;-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x;-webkit-mask-position:0 0;mask-position:0 0}
 .hero.dissolving{-webkit-mask-image:var(--mask);mask-image:var(--mask)}
 .sky{position:absolute;inset:-4%;z-index:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 42%,var(--haze) 70%,var(--haze) 100%);will-change:transform}
+.clouds{position:absolute;left:-6%;right:-6%;top:0;height:62%;background:center top/cover no-repeat;opacity:0;transition:opacity 1.6s ease}
+.clouds.on{opacity:1}
 .sun{position:absolute;left:4%;top:44%;width:46%;aspect-ratio:1.6;background:radial-gradient(closest-side,rgba(255,238,205,.95),rgba(255,236,200,0));will-change:transform}
 .headline{position:absolute;z-index:1;left:var(--gut);right:var(--gut);top:16vh;margin:0;
   font:800 clamp(80px,16.6vw,320px)/.82 var(--sans);font-stretch:100%;letter-spacing:-.045em;text-transform:uppercase;will-change:transform}
-.headline .line{display:block;overflow:hidden;padding:.06em .04em .04em 0;margin-top:-.06em;white-space:nowrap}
+/* clip only the top (letters drop in from above); never the sides, where heavy glyphs overhang */
+.headline .line{display:block;clip-path:inset(0 -.6em -.4em -.6em);padding:.06em .04em .04em 0;margin-top:-.06em;white-space:nowrap}
 .headline .l2{padding-left:calc(100% / 6)}
 .headline .ch{display:inline-block;transform-origin:50% 100%}
 .headline .sp{display:inline-block;width:.24em}
@@ -126,7 +129,9 @@ em,i,cite,address{font-style:normal}
 /* ---------- shared ---------- */
 .sec{position:relative;z-index:2;padding:clamp(96px,13vw,190px) var(--gut)}
 .title{font:700 clamp(40px,5.8vw,104px)/.94 var(--sans);font-stretch:100%;letter-spacing:-.04em;max-width:14ch;margin-bottom:clamp(44px,6vw,90px)}
-.kin .kw{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+/* clip only the bottom while words rise in; the sides stay open so wide glyphs never lose their edges */
+.kin .kw{display:inline-block;clip-path:inset(-.4em -.6em 0 -.6em);vertical-align:top;padding-bottom:.08em;margin-bottom:-.08em}
+.kin.done .kw{clip-path:none}
 .kin .kw>span{display:inline-block;transform:translateY(105%);font-stretch:62%;transition:transform 1s var(--ease),font-stretch 1.3s var(--ease);transition-delay:calc(var(--k,0)*55ms)}
 .kin.in .kw>span{transform:none;font-stretch:100%}
 

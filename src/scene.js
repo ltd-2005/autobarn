@@ -5,6 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { height, roadDist, roadX, noise, ROAD_HALF } from './terrain.js';
 import { Vehicle, CAR, restingVehicle, PLAN } from './vehicle.js';
 import { cameraFor } from './framing.js';
+import { mountains, trees, flowers } from './landscape.js';
 
 const HAZE = new THREE.Color('#e9d8bf'); // must match --haze in CSS (horizon colour)
 const STEP = 1 / 240;
@@ -21,10 +22,10 @@ function terrainGeometry() {
   for (let j = 0; j <= nz; j++) {
     // z from far (-140) to behind the camera (+22), densest around the climb and the stop
     const v = j / nz;
-    const z = v < 0.7 ? -6 - warp(1 - v / 0.7, 134, 3.2) : -6 + ((v - 0.7) / 0.3) * 28;
+    const z = v < 0.7 ? -6 - warp(1 - v / 0.7, 300, 3.6) : -6 + ((v - 0.7) / 0.3) * 28;
     for (let i = 0; i <= nx; i++) {
       const u = (i / nx) * 2 - 1;
-      const x = roadX(Math.min(z, 12)) * 0.7 + warp(u, 120, 3.6);
+      const x = roadX(Math.min(z, 12)) * 0.7 + warp(u, 280, 3.9);
       const y = height(x, z);
       pos[p] = x; pos[p + 1] = y; pos[p + 2] = z;
       const d = Math.abs(roadDist(x, z));
@@ -32,6 +33,15 @@ function terrainGeometry() {
       // fields
       c.copy(grass).lerp(grassDry, n1 * 0.9).lerp(grassDeep, Math.max(0, n3 - 0.45) * 1.4);
       c.multiplyScalar(0.88 + n2 * 0.22);
+      // past the valley: a patchwork of hay, pasture and ploughed strips, hedged by darker lines
+      if (z < -30) {
+        const fx = x / 34 + noise(x * 0.01, z * 0.01) * 1.6, fz = z / 22 + noise(x * 0.012 + 5, z * 0.012) * 1.2;
+        const cell = noise(Math.floor(fx) * 1.7, Math.floor(fz) * 2.3), edge = Math.min(fx - Math.floor(fx), Math.ceil(fx) - fx, fz - Math.floor(fz), Math.ceil(fz) - fz);
+        const fieldCol = cell < 0.33 ? grassDeep : cell < 0.62 ? grassDry : cell < 0.8 ? grass : dirtDark;
+        const w = THREE.MathUtils.smoothstep(-z, 30, 60) * 0.75;
+        c.lerp(fieldCol, w);
+        if (edge < 0.035) c.lerp(new THREE.Color('#47522a'), w * 0.9);
+      }
       // road
       const roadMix = 1 - THREE.MathUtils.smoothstep(d, ROAD_HALF - 0.3, ROAD_HALF + 0.9);
       if (roadMix > 0) {
@@ -138,37 +148,6 @@ function fence(scene) {
       for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(new THREE.Vector3(0, -0.07 * Math.sin(Math.PI * t), 0))); }
     }
     scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wmat));
-  }
-}
-
-// Distant ridges and a few trees on the skyline, sunk into the haze by the fog.
-function horizon(scene) {
-  const rnd = mulberry(5);
-  const ridgeMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
-  [[-120, 7, '#9aa88a', 0.012], [-180, 12, '#a7b2a0', 0.008]].forEach(([z, amp, col, f], j) => {
-    const g = new THREE.PlaneGeometry(520, 40, 160, 1);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), top = p.getY(i) > 0;
-      p.setY(i, top ? -8 + amp * (0.55 * noise(x * f + j * 9, 1) + 0.45 * noise(x * f * 3.1, 4)) : -40);
-    }
-    g.computeVertexNormals();
-    const mesh = new THREE.Mesh(g, ridgeMat(col)); mesh.position.z = z; scene.add(mesh);
-  });
-  // trees: trunk + two blobs, low-poly
-  const crown = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.12, 0.18, 2, 5);
-  const cm = new THREE.MeshStandardMaterial({ color: '#6c7a45', roughness: 1, flatShading: true });
-  const tm = new THREE.MeshStandardMaterial({ color: '#5a4636', roughness: 1 });
-  const spots = [[-26, -34], [-31, -40], [-22, -44], [24, -30], [30, -38], [36, -26], [-40, -22]];
-  for (const [x, z] of spots) {
-    const s = 2.2 + rnd() * 1.6, y = height(x, z);
-    const t = new THREE.Mesh(trunk, tm); t.position.set(x, y + 1 * s * 0.6, z); t.scale.setScalar(s * 0.6); scene.add(t);
-    for (let k = 0; k < 3; k++) {
-      const c = new THREE.Mesh(crown, cm);
-      c.position.set(x + (rnd() - 0.5) * s * 0.8, y + s * (1.5 + rnd() * 0.6), z + (rnd() - 0.5) * s * 0.8);
-      c.scale.set(s * (0.7 + rnd() * 0.3), s * (0.6 + rnd() * 0.3), s * (0.7 + rnd() * 0.3));
-      c.castShadow = true; scene.add(c);
-    }
   }
 }
 
@@ -339,12 +318,12 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(HAZE, 28, 150);
+  scene.fog = new THREE.Fog(HAZE, 40, 300);
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 400);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 4000);
 
   // late-afternoon sun from the back left: warm key, cool sky fill
   const sun = new THREE.DirectionalLight('#ffe2b8', 3.1);
@@ -367,7 +346,10 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   scene.add(ground);
   scatter(scene, lowPower ? 0.55 : 1);
   fence(scene);
-  horizon(scene);
+  const css = getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
+  const ranges = mountains(scene, { lowPower, colors: { top: v('--sky-top', '#93bdd2'), mid: v('--sky-mid', '#cddde1'), haze: v('--haze', '#e9d8bf') } });
+  trees(scene, { lowPower });
+  flowers(scene, { density: lowPower ? 0.55 : 1 });
   const dust = new Dust(scene);
   const contact = new ContactShadow(scene);
 
@@ -403,6 +385,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   function frameCamera() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1, aspect = w / h;
     renderer.setSize(w, h, false);
+    ranges.setHeight(h * renderer.getPixelRatio());
     camera.aspect = aspect;
     const cam = cameraFor(aspect);
     camera.fov = cam.fov;
