@@ -1,4 +1,6 @@
-Live: https://ltd-2005.github.io/autobarn/
+Live: https://autobarn-chi.vercel.app
+
+Also on GitHub Pages: https://ltd-2005.github.io/autobarn/
 
 # Hillside Garage
 
@@ -9,7 +11,7 @@ An old sedan climbs a bumpy dirt road and parks in front of the headline, then d
 ## Hosting
 
 - GitHub Pages: every push to `main` builds and publishes `dist/` to the `gh-pages` branch (`.github/workflows/deploy.yml`).
-- Vercel: import the repository once at vercel.com/new (it detects Vite from `vercel.json`); after that every push to `main` deploys. `vercel.json` also sets cache headers for photos, the car model and hashed assets. The site uses relative paths, so it works at a domain root and under `/autobarn/`.
+- Vercel (main host): https://autobarn-chi.vercel.app . Every push to `main` deploys to production, and every PR gets a preview link. `vercel.json` also sets cache headers for photos, the car model and hashed assets. The site uses relative paths, so it works at a domain root and under `/autobarn/`.
 
 ## Run
 
