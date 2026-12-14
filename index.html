@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hillside Garage hero</title>
+<meta name="claude:search" content="A website hero section for an auto repair shop. A large headline appears over a hazy late-afternoon sky, then an old rusty sedan climbs a bumpy dirt road over a hill, bouncing on its springs, and stops in front of the text. Built with three.js; also called a landing page header or 3D car intro.">
+<meta name="description" content="Hillside Garage: honest auto repair, diagnostics and classic car restoration.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="preload" href="./models/car.glb" as="fetch" crossorigin>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header class="hero" id="top" data-model="models/car.glb">
+  <div class="sky" aria-hidden="true"></div>
+
+  <h1 class="headline">
+    <span class="line"><span>Keep it</span></span>
+    <span class="line"><span>rolling.</span></span>
+  </h1>
+
+  <canvas class="stage" aria-hidden="true"></canvas>
+  <img class="poster" src="./poster.webp" alt="" aria-hidden="true" hidden>
+
+  <nav class="nav" aria-label="Main">
+    <a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22 L12 10 L17 17 L21 12 L28 22 Z" fill="currentColor"/><circle cx="10" cy="25" r="3" fill="currentColor"/><circle cx="22" cy="25" r="3" fill="currentColor"/></svg>Hillside Garage</a>
+    <ul>
+      <li><a href="#services">Services</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <a class="btn btn-small" href="#book">Book a repair</a>
+  </nav>
+
+  <div class="intro">
+    <p class="lede">Diagnostics, brakes, engines and classic restoration. We look after the car you drive today and the one you&#39;ve kept for thirty years.</p>
+    <div class="ctas">
+      <a class="btn" href="#book">Book a repair</a>
+      <a class="btn btn-ghost" href="#services">See services</a>
+    </div>
+  </div>
+
+  <div class="loader" role="status" aria-live="polite"><span class="bar"><span></span></span><span class="label">Bringing the car round</span></div>
+  <button class="replay" type="button" hidden>Replay</button>
+  <p class="credit">Car model: “Old Rusty Car 2” by <a href="https://sketchfab.com/kryik1023">Renafox</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p>
+</header>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
