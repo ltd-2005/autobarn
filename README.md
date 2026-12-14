@@ -51,10 +51,14 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 ## Speed
 
 - One clock: GSAP's ticker drives Lenis, ScrollTrigger and the pointer effects; no scroll listeners read layout.
+- Lenis runs first in each tick, before any tween writes styles, so a frame recalculates style about once (it was about twice). The custom scrollbar takes Lenis' position instead of reading `scrollY`. The moving strips, the reviews marquee and the footer lettering do no work while off screen.
+- The hill, mountain ranges, forests and ground textures are computed in a worker (`src/world-data.js`, `src/world.worker.js`), so the headline keeps animating while the 3D scene builds. Shaders compile with `compileAsync` and textures upload one per task.
+- The concrete mottle and the halftone photo placeholders are drawn in a second worker (`src/bake.worker.js`, OffscreenCanvas), with an on-page fallback.
+- The parked car's resting position is stored in `src/framing.js` instead of simulated before the first paint; `scripts/check-rest.mjs` re-checks it before every build.
 - `src/env.js` has the shared flags: `lowPower` (touch, 4 or fewer cores, 4 GB or less memory, Save-Data) lowers the 3D resolution, shadows, antialiasing and grass; `slowNet` loads 1x photos.
 - Photos on screen load first at high priority and the rest are held until they are in, then load nearest first. `public/sw.js` serves photos and the car model from a local cache on repeat visits.
 - The car model is packed with meshopt (`scripts/pack-car.mjs`).
-- QA: `scripts/perf.mjs` (frame times while scrolling with the CPU slowed 4x), `scripts/check-modes.mjs` (overflow at phone widths, reduced motion, console errors), `scripts/page-shots.mjs` (screenshots). They use Playwright; set `CHROME_PATH` if its own browser is not installed.
+- QA: `scripts/trace.mjs` (main-thread time by type and the hottest functions, during load or a wheel scroll, CPU slowed 4x), `scripts/jank.mjs` (slow frames per section), `scripts/perf.mjs` (frame times while scrolling with the CPU slowed 4x), `scripts/check-modes.mjs` (overflow at phone widths, reduced motion, console errors), `scripts/page-shots.mjs` (screenshots). They use Playwright; set `CHROME_PATH` if its own browser is not installed.
 
 ## Car model
 

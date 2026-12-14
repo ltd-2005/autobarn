@@ -1,6 +1,11 @@
 // Camera framing, kept free of three.js so the page can place the headline against the
 // parked car's roofline before the 3D code has even downloaded.
-import { restingVehicle, CAR } from './vehicle.js';
+import { CAR } from './vehicle.js';
+
+// Where the car comes to rest on its mark. Simulating the drive to find it takes up to 7,200 physics
+// steps, which held up the first paint, so the result is stored here; scripts/check-rest.mjs re-runs
+// the simulation before every build and fails if the car's stopping point has changed.
+export const RESTING = { x: 0.941980221154755, Y: 0.20923642854573585, z: 2.6167029321827604 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -20,10 +25,9 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const norm = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); };
 
-let rest;
 // Screen-space y (px from the top) of the parked car's roof.
 export function roofScreenY(width, height) {
-  rest ||= restingVehicle();
+  const rest = RESTING;
   const cam = cameraFor(width / height);
   const roof = [rest.x, rest.Y - CAR.hubY + 1.3, rest.z];
   const f = norm(sub(cam.target, cam.position)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);

@@ -4,42 +4,24 @@
 import { PHOTOS, NUMBERS } from './photos.js';
 import manifest from './photos.manifest.json';
 import { reducedMotion, slowNet } from './env.js';
+import { bakeOff } from './bake.js';
+import { drawHalftone, halftoneSize } from './halftone.js';
 
 const BASE = new URL('images/', document.baseURI).href;
 const dpr = () => Math.min(slowNet ? 1 : 2, devicePixelRatio || 1);
 
-// ---- halftone placeholder ------------------------------------------------------------
-function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
-function rng(seed) { return () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) ^ Math.imul(seed ^ (seed >>> 13), 3266489909)) >>> 0) / 4294967296; }
+// ---- halftone placeholder: drawn in the bake worker, so scrolling never waits on it ----------
 const baked = new Map();
 
 function bake(slot, w, h, colors) {
   const key = `${slot}|${Math.round((w / h) * 20)}|${colors.join()}`;
   if (baked.has(key)) return baked.get(key);
-  const p = new Promise((resolve) => {
-    const scale = Math.min(1.5, 900 / Math.max(w, h));
-    const W = Math.max(60, Math.round(w * scale)), H = Math.max(60, Math.round(h * scale));
+  const [W, H] = halftoneSize(w, h);
+  const p = bakeOff('halftone', { W, H, slot, colors }, () => new Promise((resolve) => {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const g = cv.getContext('2d');
-    g.fillStyle = colors[0]; g.fillRect(0, 0, W, H);
-    const r = rng(hash(slot));
-    // a light source, a horizon and a few soft shapes, so each placeholder reads like a different photo
-    const lx = r() * W, ly = r() * H * 0.6, hz = H * (0.45 + r() * 0.3);
-    const blobs = Array.from({ length: 4 }, () => ({ x: r() * W, y: hz + (r() - 0.3) * H * 0.5, rx: W * (0.12 + r() * 0.3), ry: H * (0.08 + r() * 0.2), k: 0.4 + r() * 0.6 }));
-    const step = Math.max(6, Math.round(Math.min(W, H) / 46));
-    g.fillStyle = colors[1];
-    const ang = Math.PI / 4, ca = Math.cos(ang), sa = Math.sin(ang), D = Math.hypot(W, H);
-    for (let v = -D; v < D; v += step) for (let u = -D; u < D; u += step) {
-      const x = W / 2 + u * ca - v * sa, y = H / 2 + u * sa + v * ca;
-      if (x < -step || y < -step || x > W + step || y > H + step) continue;
-      let t = 0.18 + 0.5 * Math.min(1, Math.hypot(x - lx, y - ly) / (D * 0.7)); // darker away from the light
-      if (y > hz) t += 0.18;
-      for (const b of blobs) { const d = ((x - b.x) / b.rx) ** 2 + ((y - b.y) / b.ry) ** 2; if (d < 1) t += (1 - d) * 0.35 * b.k; }
-      const rad = (step / 2) * Math.sqrt(Math.min(1, Math.max(0, t)));
-      if (rad > 0.4) { g.beginPath(); g.arc(x, y, rad, 0, 6.2832); g.fill(); }
-    }
+    drawHalftone(cv.getContext('2d'), W, H, slot, colors);
     cv.toBlob((b) => resolve(b ? URL.createObjectURL(b) : cv.toDataURL()), 'image/png');
-  });
+  }));
   baked.set(key, p);
   return p;
 }

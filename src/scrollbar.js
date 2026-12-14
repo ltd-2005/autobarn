@@ -6,12 +6,13 @@ export function customScrollbar({ scrollTo }) {
   document.body.append(bar);
   let vh = 0, dh = 0, th = 0, last = '';
   const measure = () => { vh = innerHeight; dh = document.documentElement.scrollHeight; th = Math.max(48, (vh / dh) * vh); thumb.style.height = th.toFixed(1) + 'px'; draw(); };
-  const draw = () => {
-    const max = Math.max(1, dh - vh), y = ((scrollY / max) * (vh - th)).toFixed(1);
+  // pass the scroll position when you have it: reading scrollY after style writes forces a layout
+  const draw = (sy = scrollY) => {
+    const max = Math.max(1, dh - vh), y = ((sy / max) * (vh - th)).toFixed(1);
     if (y !== last) { thumb.style.transform = `translate3d(0,${y}px,0)`; last = y; }
   };
-  let raf = 0;
-  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }, { passive: true });
+  let raf = 0, ext = false;
+  addEventListener('scroll', () => { if (!ext && !raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); }, { passive: true });
   addEventListener('resize', measure, { passive: true });
   new ResizeObserver(measure).observe(document.body);
   // drag the thumb, or press the track to jump there
@@ -29,5 +30,6 @@ export function customScrollbar({ scrollTo }) {
     bar.addEventListener('pointerup', up, { once: true }); bar.addEventListener('pointercancel', up, { once: true });
   });
   measure();
-  return { measure, draw };
+  // external(): a smooth-scroll library reports every position through draw(y), so skip the native listener
+  return { measure, draw, external() { ext = true; } };
 }

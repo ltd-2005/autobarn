@@ -31,7 +31,7 @@ export function setupTapes(els) {
     }
     return {
       el, tl,
-      speed(v, d) { if (d) sdir = d; if (hover) return; set(sdir * (1 + Math.min(5, Math.abs(v) * 0.22)), 0.35); },
+      speed(v, d) { if (d) sdir = d; if (hover || tl.paused()) return; /* off screen: nothing to speed up */ set(sdir * (1 + Math.min(5, Math.abs(v) * 0.22)), 0.35); },
     };
   });
 }

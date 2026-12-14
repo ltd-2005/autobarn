@@ -1,55 +1,23 @@
 // The far landscape behind the hill: three ranges of forested mountains, mid-distance
 // hills with spruce lines and a barn, better trees and wildflowers on the verges.
 // Everything is built once; nothing here animates, so it only costs frames while the
-// car is moving.
+// car is moving. The ranges, their forests and the canopy textures are computed in a worker
+// (world-data.js); this file wraps that data in meshes and textures.
 import * as THREE from 'three';
 import { height, roadX, roadDist, noise, ROAD_HALF } from './terrain.js';
+import { mulberry } from './world-data.js';
 
-export function mulberry(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export { mulberry };
 
-// Ridged multifractal with a little domain warp: sharp crests, soft valleys.
-function ridged(x, z, oct, seed) {
-  const wx = x + 0.6 * (noise(x * 0.5 + seed, z * 0.5) - 0.5), wz = z + 0.6 * (noise(x * 0.5, z * 0.5 + seed) - 0.5);
-  let sum = 0, amp = 1, f = 1, w = 1, norm = 0;
-  for (let o = 0; o < oct; o++) {
-    let n = 1 - Math.abs(2 * noise(wx * f + seed * 3.1 + o * 11.7, wz * f - o * 5.3) - 1);
-    n *= n; n *= w; w = Math.min(1, n * 1.6);
-    sum += n * amp; norm += amp; amp *= 0.52; f *= 2.03;
-  }
-  return sum / norm;
-}
-
-// Tree-crown bumps as a normal map: reads as forest canopy on the near range.
-function canopyNormal() {
-  const s = 256, h = new Float32Array(s * s), rnd = mulberry(21);
-  for (let i = 0; i < 2600; i++) {
-    const cx = rnd() * s, cy = rnd() * s, r = 3 + rnd() * 4;
-    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-      const d = Math.hypot(x, y) / r; if (d > 1) continue;
-      const px = (((cx + x) | 0) % s + s) % s, py = (((cy + y) | 0) % s + s) % s;
-      h[py * s + px] = Math.max(h[py * s + px], r * 0.35 * Math.sqrt(1 - d * d));
-    }
-  }
-  const cv = document.createElement('canvas'); cv.width = cv.height = s;
-  const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s);
-  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
-    const l = h[y * s + ((x - 1 + s) % s)], r = h[y * s + ((x + 1) % s)];
-    const u = h[((y - 1 + s) % s) * s + x], d = h[((y + 1) % s) * s + x];
-    const nx = (l - r) * 0.9, ny = (u - d) * 0.9, n = Math.hypot(nx, ny, 1), i = (y * s + x) * 4;
-    img.data[i] = (nx / n * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / n * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / n * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  // shade: deep gaps between crowns, crowns lit from above, so the slope reads as treetops
-  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = s;
-  const ctx2 = cv2.getContext('2d'), img2 = ctx2.createImageData(s, s);
-  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
-    const v = h[y * s + x], up = h[((y - 1 + s) % s) * s + x], i = (y * s + x) * 4;
-    const l = v <= 0 ? 0.42 : Math.min(1.12, 0.62 + v * 0.16 + (v - up) * 0.25);
-    img2.data[i] = img2.data[i + 1] = img2.data[i + 2] = Math.min(255, l * 228); img2.data[i + 3] = 255;
-  }
-  ctx2.putImageData(img2, 0, 0);
-  const sh = new THREE.CanvasTexture(cv2); sh.wrapS = sh.wrapT = THREE.RepeatWrapping; sh.anisotropy = 8; sh.colorSpace = THREE.NoColorSpace;
+// Canopy normal map and its shade map, from the worker's pixels.
+function canopyTextures({ size: s, normal, shade }) {
+  const tex = (data) => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = s;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s); img.data.set(data); ctx.putImageData(img, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+    return t;
+  };
+  const t = tex(normal), sh = tex(shade); sh.colorSpace = THREE.NoColorSpace;
   t.shade = sh;
   return t;
 }
@@ -78,46 +46,17 @@ function rangeMaterial(normalMap, uvScale) {
   return m;
 }
 
-// One range: a heightfield strip centred at distance D, peaks reaching `peak` degrees above the eye.
-function range(scene, { D, width, depth, peak, scale, seed, nx, nz, colors, air, mist, normalMap, autumn = 0 }) {
-  const eye = 1.1, top = Math.tan((peak * Math.PI) / 180) * D, base = -0.035 * D;
-  const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length), airA = new Float32Array((nx + 1) * (nz + 1));
-  const c = new THREE.Color(), [forest, ridge, valley, rock] = colors.map((h) => new THREE.Color(h));
-  const leaf = [new THREE.Color('#9a4a22'), new THREE.Color('#b8862e'), new THREE.Color('#7d2f1f')];
-  let p = 0, k = 0;
-  for (let j = 0; j <= nz; j++) {
-    const v = j / nz, z = -D - depth * 0.35 + v * depth * 0.6; // back to front
-    // the front rows slope down into the valley so the range has a foot, not a cliff
-    const foot = Math.min(1, (1 - v) / 0.35);
-    for (let i = 0; i <= nx; i++) {
-      const x = (i / nx - 0.5) * width;
-      const r = ridged(x / scale, z / scale, 7, seed);
-      const massif = 0.55 + 0.45 * noise(x / (scale * 3.2) + seed, seed * 0.3);
-      const hN = Math.min(1, r * massif * 1.25) * (0.25 + 0.75 * foot ** 0.7);
-      const y = base + (top - base + eye) * hN;
-      pos[p] = x; pos[p + 1] = y; pos[p + 2] = z;
-      // colour: forest everywhere, lighter on crests, darker in the folds, a few bare ledges
-      const fine = noise(x / (scale * 0.07), z / (scale * 0.07));
-      c.copy(valley).lerp(forest, Math.min(1, hN * 1.8)).lerp(ridge, Math.max(0, hN - 0.62) * 1.6);
-      if (r > 0.78 && fine > 0.66) c.lerp(rock, 0.3);
-      if (autumn) { const a = noise(x / 22 + seed, z / 22); if (a > 0.58) c.lerp(leaf[(fine * 3) | 0 % 3] || leaf[0], autumn * (a - 0.58) * 2.4); }
-      c.multiplyScalar(0.9 + fine * 0.2);
-      col[p] = c.r; col[p + 1] = c.g; col[p + 2] = c.b; p += 3;
-      // aerial perspective: base amount, plus valley mist that pools low
-      airA[k++] = Math.min(0.97, air + mist * (1 - hN) ** 2.2);
-    }
-  }
-  const idx = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
+// One range: the worker's heightfield strip as a mesh.
+function rangeMesh(scene, r, normalMap) {
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('air', new THREE.BufferAttribute(airA, 1));
-  g.setIndex(idx); g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, rangeMaterial(normalMap, 1 / (D * 0.11)));
+  g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(r.col, 3));
+  g.setAttribute('air', new THREE.BufferAttribute(r.air, 1));
+  g.setIndex(new THREE.BufferAttribute(r.idx, 1));
+  g.setAttribute('normal', new THREE.BufferAttribute(r.normal, 3));
+  const mesh = new THREE.Mesh(g, rangeMaterial(normalMap, 1 / (r.D * 0.11)));
   mesh.matrixAutoUpdate = false; mesh.updateMatrix();
   scene.add(mesh);
-  return { pos, air: airA, nx, nz, D, base, top };
 }
 
 // Forest on a range: instanced spruces and round crowns standing on its heightfield, so the
@@ -149,55 +88,26 @@ function farCrown() {
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.85 + 0.3 * noise(v.x * 4 + 3, v.y * 4 + v.z * 3)); v.y = v.y * 0.8 + 0.42; p.setXYZ(i, v.x, v.y, v.z); }
   return g.toNonIndexed();
 }
-function rangeForest(scene, R, { count, size, seed, spruceShare, greens, xSpan }) {
-  const rnd = mulberry(seed), { pos, air, nx, nz, D, base } = R;
-  const geos = [farSpruce(), farCrown()], made = [[], []];
-  const at = (i, j) => (j * (nx + 1) + i);
-  for (let n = 0; n < count * 3 && made[0].length + made[1].length < count; n++) {
-    const fx = 0.5 + (rnd() - 0.5) * xSpan, fz = 0.08 + rnd() * 0.9;
-    const u = fx * nx, w = fz * nz, i = Math.min(nx - 1, u | 0), j = Math.min(nz - 1, w | 0), a = u - i, b = w - j;
-    const k00 = at(i, j), k10 = at(i + 1, j), k01 = at(i, j + 1), k11 = at(i + 1, j + 1);
-    const lerp4 = (arr, o, st) => (arr[k00 * st + o] * (1 - a) + arr[k10 * st + o] * a) * (1 - b) + (arr[k01 * st + o] * (1 - a) + arr[k11 * st + o] * a) * b;
-    const x = lerp4(pos, 0, 3), y = lerp4(pos, 1, 3), z = lerp4(pos, 2, 3), ai = lerp4(air, 0, 1);
-    if (y < base + (R.top - base) * 0.12 && rnd() < 0.7) continue;
-    const kind = rnd() < spruceShare ? 0 : 1;
-    made[kind].push([x, y - size * 0.08, z, size * (0.7 + rnd() * 0.6), rnd() * 6.28, ai, rnd()]);
-  }
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
-  made.forEach((list, kind) => {
-    if (!list.length) return;
-    const mesh = new THREE.InstancedMesh(geos[kind], treeShader(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, fog: false, flatShading: true })), list.length);
-    const airI = new Float32Array(list.length);
-    list.forEach(([x, y, z, s, r, ai, h], k) => {
-      e.set(0, r, 0); q.setFromEuler(e);
-      m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s * (kind ? 1.1 : 1), s * (kind ? 0.9 : 1.15), s * (kind ? 1.1 : 1)));
-      mesh.setMatrixAt(k, m4);
-      c.set(greens[kind][(h * greens[kind].length) | 0]).multiplyScalar(0.88 + h * 0.24);
-      mesh.setColorAt(k, c); airI[k] = ai;
-    });
+function forestMeshes(scene, kinds) {
+  const geos = [farSpruce(), farCrown()];
+  kinds.forEach(({ count, mats, cols, air }, kind) => {
+    if (!count) return;
+    const mesh = new THREE.InstancedMesh(geos[kind], treeShader(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, fog: false, flatShading: true })), count);
+    mesh.instanceMatrix.array.set(mats);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(cols, 3);
     mesh.geometry = mesh.geometry.clone();
-    mesh.geometry.setAttribute('air', new THREE.InstancedBufferAttribute(airI, 1));
+    mesh.geometry.setAttribute('air', new THREE.InstancedBufferAttribute(air, 1));
     mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
     scene.add(mesh);
   });
 }
 
-export function mountains(scene, { lowPower = false, colors = {} } = {}) {
+export function mountains(scene, { colors = {}, data } = {}) {
   sky.uSkyTop.value.copy(srgb(colors.top || '#93bdd2')); sky.uSkyMid.value.copy(srgb(colors.mid || '#cddde1')); sky.uHaze.value.copy(srgb(colors.haze || '#e9d8bf'));
-  const canopy = canopyNormal(), q = lowPower ? 0.6 : 1;
-  const R = (n) => Math.round(n * q);
-  // far to near, so the nearer ranges draw over the farther ones
-  const far = range(scene, { D: 2600, width: 7600, depth: 1500, peak: 4.8, scale: 900, seed: 3, nx: R(420), nz: R(54),
-    colors: ['#4d6b58', '#6f8c6e', '#3c5747', '#4d6b58'], air: 0.42, mist: 0.4, normalMap: canopy });
-  const mid = range(scene, { D: 1250, width: 3800, depth: 760, peak: 3.0, scale: 430, seed: 9, nx: R(460), nz: R(70),
-    colors: ['#36583a', '#5f8250', '#263f29', '#36583a'], air: 0.24, mist: 0.45, normalMap: canopy });
-  const near = range(scene, { D: 520, width: 1700, depth: 340, peak: 2.0, scale: 190, seed: 17, nx: R(520), nz: R(84),
-    colors: ['#2f5226', '#58803a', '#1f3a19', '#2f5226'], air: 0.1, mist: 0.5, normalMap: canopy });
-  // every range is forested to the ridgelines: dark spruce with lighter round crowns between
-  const spruce = ['#24401f', '#2c4a24', '#1f3a1c', '#33522a'], crown = ['#2f5524', '#3a6228', '#436c2c', '#355b26'];
-  rangeForest(scene, far, { count: R(14000), size: 15, seed: 41, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.56 });
-  rangeForest(scene, mid, { count: R(17000), size: 6.8, seed: 42, spruceShare: 0.62, greens: [spruce, crown], xSpan: 0.56 });
-  rangeForest(scene, near, { count: R(22000), size: 3.3, seed: 43, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.5 });
+  const canopy = canopyTextures(data.canopy);
+  // far to near, so the nearer ranges draw over the farther ones; then every range's forest
+  data.mountains.ranges.forEach((r) => rangeMesh(scene, r, canopy));
+  data.mountains.forests.forEach((f) => forestMeshes(scene, f));
   // the shader needs the drawing-buffer height to find where each pixel sits on the sky
   return { setHeight(h) { sky.uH.value = h; } };
 }
