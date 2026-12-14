@@ -13,6 +13,7 @@ const keep = (from, to) => { // share of the frame the tighter crop keeps
 };
 const px = (slot) => { const [a, b] = r(PHOTOS[slot].ratio), w = Math.max(PHOTOS[slot].width, 1600); return `${w} x ${Math.round((w * b) / a)} px`; };
 
+const range = (ns) => (ns.length > 1 ? `photos ${ns[0]} to ${ns.at(-1)}` : `photo ${ns[0]}`);
 const all = Object.keys(NUMBERS).sort((a, b) => NUMBERS[a].n - NUMBERS[b].n);
 const people = all.filter((s) => PHOTOS[s].people);
 let md = `# Hillside Garage: image prompts
@@ -25,11 +26,13 @@ ${people.length} of the ${all.length} photos have people in them (${people.map((
 
 ## Batches
 
-${BATCHES.map((b, i) => { const ns = b.slots.map((s) => NUMBERS[s].n); return `- Batch ${i + 1}: ${b.name} (photos ${ns[0]} to ${ns.at(-1)}). ${b.note}`; }).join('\n')}
+${BATCHES.map((b, i) => { const ns = b.slots.map((s) => NUMBERS[s].n); return `- Batch ${i + 1}: ${b.name} (${range(ns)}). ${b.note}`; }).join('\n')}
 
 ## How the pictures are cropped
 
 Each frame on the site has a fixed shape, and some frames change shape on phones. Every prompt gives the shape to generate and every tighter crop it gets. Keep the main subject inside the middle half of the picture, a little off centre, so it survives every crop. Generate at the size given or larger; the script scales down and never up.
+
+Twelve photos also appear as small rounded pills (a 3:2 centre crop) inside the two moving strips of words. At that size only one bold, simple subject in the middle band of the picture reads, so keep it there; none of the pill photos has a person in it. Photo 2 is now the full-screen backdrop of the footer, darkened under large lettering, and photo 17 is a plain texture laid faintly behind the dark restoration band.
 
 ## Rules for the edges
 
@@ -42,7 +45,7 @@ ${AVOID}.
 
 BATCHES.forEach((b, bi) => {
   const ns = b.slots.map((s) => NUMBERS[s].n);
-  md += `\n# Batch ${bi + 1}: ${b.name} (photos ${ns[0]} to ${ns.at(-1)})\n\n${b.note}\n`;
+  md += `\n# Batch ${bi + 1}: ${b.name} (${range(ns)})\n\n${b.note}\n`;
   for (const slot of b.slots) {
     const p = PHOTOS[slot], s = SCENES[slot], n = NUMBERS[slot];
     const crops = p.crops.length ? ` On the site it is also cropped to ${p.crops.map((c) => `${c} (keeps ${keep(p.ratio, c)})`).join(' and ')}.` : '';

@@ -28,15 +28,23 @@ export function odometer(el, digits = +el.dataset.digits || 5) {
   };
 }
 
-// ---- kinetic titles: words open from condensed to normal width as they rise in ---------
+// ---- kinetic titles: every word of a title rises in at once, highlights included ----------
+// <strong> words keep their colour from the first frame, so a two-colour line never arrives in two goes.
 export function splitKinetic(el) {
-  const text = el.dataset.text || (el.dataset.text = el.textContent.trim());
-  el.setAttribute('aria-label', text);
+  if (!el.dataset.html) { el.dataset.html = el.innerHTML; el.dataset.text = el.textContent.trim().replace(/\s+/g, ' '); }
+  el.setAttribute('aria-label', el.dataset.text);
+  const src = document.createElement('div'); src.innerHTML = el.dataset.html;
   el.textContent = '';
-  text.split(/\s+/).forEach((w, i) => {
+  let k = 0;
+  const add = (word, wrap) => {
     const o = document.createElement('span'); o.className = 'kw'; o.setAttribute('aria-hidden', 'true');
-    const s = document.createElement('span'); s.textContent = w; s.style.setProperty('--k', i);
-    o.append(s); el.append(o); el.append(' ');
+    const s = document.createElement('span'); s.style.setProperty('--k', k++);
+    if (wrap) { const w = document.createElement(wrap); w.textContent = word; s.append(w); } else s.textContent = word;
+    o.append(s); el.append(o, ' ');
+  };
+  src.childNodes.forEach((n) => {
+    const wrap = n.nodeType === 1 ? n.tagName.toLowerCase() : null;
+    n.textContent.split(/\s+/).filter(Boolean).forEach((w) => add(w, wrap));
   });
 }
 
@@ -52,15 +60,17 @@ export function splitChars(el) {
   return chars;
 }
 
-// ---- magnetic buttons ----------------------------------------------------------------
-export function magnetic(els) {
-  if (!fancyPointer) return;
+// ---- buttons: the label rolls up to a second copy of itself on hover; the button never moves ----
+export function rollLabels(els) {
   els.forEach((el) => {
-    const x = gsap.quickTo(el, 'x', { duration: 0.6, ease: 'power3' }), y = gsap.quickTo(el, 'y', { duration: 0.6, ease: 'power3' });
-    let r = null;
-    el.addEventListener('pointerenter', () => { r = el.getBoundingClientRect(); });
-    el.addEventListener('pointermove', (e) => { if (!r) return; x((e.clientX - r.left - r.width / 2) * 0.28); y((e.clientY - r.top - r.height / 2) * 0.38); }, { passive: true });
-    el.addEventListener('pointerleave', () => { x(0); y(0); r = null; });
+    if (el.querySelector('.bl')) return;
+    const t = el.textContent.trim();
+    el.textContent = '';
+    const bl = document.createElement('span'); bl.className = 'bl';
+    const inner = document.createElement('span');
+    const a = document.createElement('span'); a.textContent = t;
+    const b = document.createElement('span'); b.textContent = t; b.setAttribute('aria-hidden', 'true');
+    inner.append(a, b); bl.append(inner); el.append(bl);
   });
 }
 

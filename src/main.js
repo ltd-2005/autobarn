@@ -5,7 +5,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { roofScreenY } from './framing.js';
 import { reducedMotion, lowPower, fancyPointer, coarse, params } from './env.js';
 import { setupFrames, paintPlaceholder } from './media.js';
-import { bakeClouds, odometer, splitKinetic, splitChars, magnetic, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
+import { bakeClouds, odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
+import { grain, mottle, plate } from './texture.js';
+import { customScrollbar } from './scrollbar.js';
+import { setupTapes } from './tapes.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -44,6 +47,17 @@ function placeHeadline() {
 }
 placeHeadline();
 
+// ---- materials: paper grain over everything, concrete mottle under it, tread plate in the workshop ----
+const grainEl = document.createElement('div'); grainEl.className = 'grain'; grainEl.setAttribute('aria-hidden', 'true');
+const mottleEl = document.createElement('div'); mottleEl.className = 'mottle'; mottleEl.setAttribute('aria-hidden', 'true');
+document.body.append(grainEl); document.body.prepend(mottleEl);
+grain().then((u) => root.style.setProperty('--grain', `url(${u})`));
+plate().then((u) => root.style.setProperty('--plate', `url(${u})`));
+(window.requestIdleCallback || ((f) => setTimeout(f, 120)))(() => mottle().then((u) => root.style.setProperty('--mottle', `url(${u})`)), { timeout: 900 });
+
+// ---- moving strips: clones must exist before the photo frames are set up ----------------------
+const tapes = setupTapes([...document.querySelectorAll('.tape')]);
+
 // ---- photos -------------------------------------------------------------------------------
 let heroGo; const heroReady = new Promise((r) => (heroGo = r));
 setupFrames({ heroReady });
@@ -54,7 +68,7 @@ trip(0);
 const bigOdo = document.querySelector('.odo-lg');
 const setBig = odometer(bigOdo);
 setBig(reducedMotion ? +bigOdo.dataset.value : 0);
-magnetic([...document.querySelectorAll('.magnetic')]);
+rollLabels([...document.querySelectorAll('.btn')]);
 tilt([...document.querySelectorAll('.tilt')]);
 followPhoto(document.querySelector('.svc'), document.querySelector('.follow'), paintPlaceholder);
 const setBA = beforeAfter(document.querySelector('.ba'));
@@ -71,6 +85,7 @@ const fontsReady = Promise.race([document.fonts.ready, new Promise((r) => setTim
 fontsReady.then(() => {
   placeHeadline();
   document.querySelectorAll('.kin').forEach(splitKinetic);
+  splitLines(statement);
   requestAnimationFrame(() => root.classList.add('is-in'));
   if (!reducedMotion) {
     // each letter drops in and bounces on its suspension, like wheels taking the bumps in turn
@@ -84,6 +99,7 @@ fontsReady.then(() => {
 const textReady = fontsReady.then(() => new Promise((r) => setTimeout(r, reducedMotion ? 0 : repeat ? 900 : 1700)));
 
 let hero3d = null, heroP = 0, lenis = null;
+const sbar = customScrollbar({ scrollTo: (y, immediate) => (lenis ? lenis.scrollTo(y, { immediate, force: true, duration: 0.9 }) : window.scrollTo({ top: y, behavior: immediate ? 'instant' : 'smooth' })) });
 
 // ---- pointer: one cached position, applied once per frame -------------------------------------
 const ptr = { x: 0, y: 0, cx: -9999, cy: -9999, moved: false };
@@ -142,6 +158,7 @@ function setupScroll() {
     lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, smoothWheel: true });
     lenis.on('scroll', (l) => { ScrollTrigger.update(); view.vel = l.velocity; });
     gsap.ticker.add((t) => lenis.raf(t * 1000));
+    lenis.on('scroll', () => sbar.draw());
     document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
       const id = a.getAttribute('href'); if (id.length < 2) return;
       const t = document.querySelector(id); if (!t) return;
@@ -161,13 +178,43 @@ function setupScroll() {
   const once = (el, start, fn) => ScrollTrigger.create({ trigger: el, start, once: true, onEnter: fn });
   const reveal = (el) => { el.classList.add('in'); setTimeout(() => el.classList.add('done'), 1400 + el.querySelectorAll('.kw').length * 55); };
   document.querySelectorAll('.kin').forEach((el) => once(el, 'top 86%', () => reveal(el)));
-  const stack = document.querySelector('.stack');
-  once(stack, 'top 88%', () => stack.classList.add('in'));
+  once(statement, 'top 82%', () => { statement.classList.add('in'); setTimeout(() => statement.classList.add('done'), 2400); });
+
+  // one dark stretch: the page fades to night across the restoration band and the strip after it
+  const resto = document.querySelector('.resto');
+  ScrollTrigger.create({ trigger: resto, endTrigger: '.tape-2', start: 'top 55%', end: 'bottom 45%', onToggle: (st) => root.classList.toggle('night', st.isActive) });
+
+  const foot = document.querySelector('.foot');
+  ScrollTrigger.create({ trigger: foot, start: 'top bottom', end: 'bottom top', onToggle: (st) => foot.classList.toggle('live', st.isActive) });
 
   if (reducedMotion) {
-    document.querySelectorAll('.kin').forEach((el) => el.classList.add('in', 'done')); stack.classList.add('in');
+    document.querySelectorAll('.kin').forEach((el) => el.classList.add('in', 'done'));
+    foot.classList.add('open', 'no-door');
     return;
   }
+
+  // the moving strips run only while on screen and answer the scroll speed
+  tapes.forEach((t) => {
+    ScrollTrigger.create({ trigger: t.el, start: 'top bottom', end: 'bottom top', onToggle: (st) => t.tl.paused(!st.isActive) });
+  });
+  lenis?.on('scroll', (l) => tapes.forEach((t) => t.speed(l.velocity, l.direction)));
+
+  // the footer is shut behind a roller door that lifts as you scroll down to it
+  const door = foot.querySelector('.door');
+  gsap.fromTo(door, { yPercent: 0 }, { yPercent: -101, ease: 'power1.in', scrollTrigger: { trigger: foot, start: 'top 92%', end: 'top 18%', scrub: 0.5, onUpdate: (st) => foot.classList.toggle('open', st.progress > 0.55) } });
+  // the dusk photo leans away from the pointer and sinks slower than the page
+  const fp = foot.querySelector('.foot-photo');
+  gsap.fromTo(fp, { yPercent: -5 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: foot, start: 'top bottom', end: 'bottom bottom', scrub: true } });
+  if (fancyPointer) {
+    const px = gsap.quickTo(fp, 'x', { duration: 1.2, ease: 'power3' }), py = gsap.quickTo(fp, 'y', { duration: 1.2, ease: 'power3' });
+    foot.addEventListener('pointermove', (e) => { px((e.clientX / innerWidth - 0.5) * -36); py((e.clientY / innerHeight - 0.5) * -22); }, { passive: true });
+    foot.addEventListener('pointerleave', () => { px(0); py(0); });
+  }
+  // the concrete mottle sinks a little slower than the page
+  gsap.fromTo(mottleEl, { y: 0 }, { y: () => -innerHeight * 0.18, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true, invalidateOnRefresh: true } });
+  // the stained floor drifts behind the dark band
+  const floor = document.querySelector('.resto-floor');
+  if (!lowPower) gsap.fromTo(floor, { yPercent: -5 }, { yPercent: 5, ease: 'none', scrollTrigger: { trigger: resto, start: 'top bottom', end: 'bottom top', scrub: true } });
 
   // services: rows wipe open from the left, one after another
   const rows = gsap.utils.toArray('.svc li');
@@ -186,23 +233,15 @@ function setupScroll() {
     gsap.utils.toArray('.steps li').forEach((li) => gsap.from(li, { y: 80, rotation: 2.5, opacity: 0, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: li, start: 'top 90%' } }));
   });
 
-  // shop: the statement lights up word by word; the photos drift at different speeds
-  const words = splitWords(document.querySelector('.statement'));
-  let lit = -1;
-  ScrollTrigger.create({ trigger: '.statement', start: 'top 80%', end: 'bottom 45%', scrub: true, onUpdate: (st) => {
-    const n = Math.round(st.progress * words.length); if (n === lit) return; lit = n;
-    words.forEach((w, i) => w.classList.toggle('on', i < n));
-  } });
-  [['.collage .c1', -6, 6], ['.collage .c2', 10, -10], ['.collage .c3', 14, -8], ['.resto-cols .r1', 12, -10], ['.resto-cols .r2', -8, 8], ['.road', -8, 8]].forEach(([sel, a, b]) => {
+  // shop: the photos drift at different speeds
+  [['.collage .c1', -6, 6], ['.collage .c2', 10, -10], ['.collage .c3', 14, -8], ['.resto-cols .r1', 12, -10], ['.resto-cols .r2', -8, 8]].forEach(([sel, a, b]) => {
     const f = document.querySelector(sel); if (!f) return;
     gsap.fromTo(f.querySelector('.media') || f, { yPercent: a, scale: 1.16 }, { yPercent: b, scale: 1.16, ease: 'none', scrollTrigger: { trigger: f, start: 'top bottom', end: 'bottom top', scrub: true } });
   });
   once(bigOdo, 'top 85%', () => { const o = { v: 0 }; gsap.to(o, { v: +bigOdo.dataset.value, duration: 2.6, ease: 'power3.out', onUpdate: () => setBig(o.v) }); });
   gsap.from('.promises li', { x: 60, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.promises', start: 'top 88%' } });
 
-  // restoration: the dark band opens like an iris, the rust letters climb out of the ground
-  const resto = document.querySelector('.resto');
-  gsap.fromTo(resto.querySelector('.iris'), { scale: 0.03 }, { scale: 1, ease: 'power1.in', scrollTrigger: { trigger: resto, start: 'top bottom', end: 'top 10%', scrub: 0.5 } });
+  // restoration: the rust letters climb out of the ground
   gsap.fromTo(rustChars, { yPercent: 70, fontWeight: 200 }, { yPercent: 0, fontWeight: 900, ease: 'expo.out', duration: 1.4, stagger: 0.07, scrollTrigger: { trigger: '.giant', start: 'top 75%' } });
   once('.ba', 'top 70%', () => { const o = { v: 50 }; gsap.timeline().to(o, { v: 12, duration: 0.9, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }).to(o, { v: 88, duration: 1.3, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }).to(o, { v: 50, duration: 0.9, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }); });
   gsap.from('.resto-list li', { y: 40, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.resto-list', start: 'top 88%' } });
@@ -226,23 +265,47 @@ function setupScroll() {
   gsap.from('.days label', { y: 24, opacity: 0, duration: 0.7, ease: 'back.out(2)', stagger: 0.05, scrollTrigger: { trigger: '.days', start: 'top 92%' } });
 
   // footer lettering thins out with scroll speed
-  const rowsF = gsap.utils.toArray('.stack .row > span:first-child');
+  const rowsF = gsap.utils.toArray('.stack .row > span:last-child');
   let lastF = 0;
   gsap.ticker.add(() => { const s = Math.round((800 - Math.min(1, Math.abs(view.vel) / 40) * 500) / 10) * 10; if (s !== lastF) { lastF = s; rowsF.forEach((r) => (r.style.fontWeight = s)); } });
 
+  // triggers made before the process pin must be measured after it, or they ignore its spacer
+  ScrollTrigger.sort(); ScrollTrigger.refresh();
   addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
 }
 
-function splitWords(el) {
-  const text = el.textContent.trim(); el.textContent = '';
-  text.split(/\s+/).forEach((t) => { const s = document.createElement('span'); s.className = 'w'; s.textContent = t + ' '; el.append(s); });
-  return [...el.querySelectorAll('.w')];
+// the statement rises line by line; each line carries its highlighted words, so both colours arrive together
+const statement = document.querySelector('.statement');
+function splitLines(el) {
+  if (!el.dataset.html) el.dataset.html = el.innerHTML;
+  el.setAttribute('aria-label', el.textContent.trim().replace(/\s+/g, ' '));
+  const src = document.createElement('div'); src.innerHTML = el.dataset.html;
+  el.innerHTML = '';
+  const words = []; let gap = false;
+  src.childNodes.forEach((n) => {
+    const tag = n.nodeType === 1 ? n.tagName.toLowerCase() : null;
+    n.textContent.split(/(\s+)/).forEach((t) => {
+      if (!t) return;
+      if (/^\s+$/.test(t)) { gap = true; el.append(' '); return; }
+      const w = document.createElement(tag || 'span'); w.textContent = t; w.className = 'sw'; w.gap = gap && words.length > 0; gap = false; el.append(w); words.push(w);
+    });
+  });
+  // group by the line each word landed on
+  const lines = []; let top = null;
+  words.forEach((w) => { const t = w.offsetTop; if (top === null || Math.abs(t - top) > 4) { lines.push([]); top = t; } lines.at(-1).push(w); });
+  el.innerHTML = '';
+  lines.forEach((ws, i) => {
+    const ln = document.createElement('span'); ln.className = 'ln'; ln.setAttribute('aria-hidden', 'true');
+    const inner = document.createElement('span'); inner.style.setProperty('--l', i);
+    ws.forEach((w, j) => { if (j && w.gap) inner.append(' '); inner.append(w); });
+    ln.append(inner); el.append(ln);
+  });
 }
 
 let rw = innerWidth;
 addEventListener('resize', () => {
   sizeHero(); placeHeadline(); measureChars();
-  if (innerWidth !== rw) { rw = innerWidth; document.querySelectorAll('.kin').forEach((el) => { const was = el.classList.contains('in'); splitKinetic(el); if (was) el.classList.add('in', 'done'); }); }
+  if (innerWidth !== rw) { rw = innerWidth; splitLines(statement); document.querySelectorAll('.kin').forEach((el) => { const was = el.classList.contains('in'); splitKinetic(el); if (was) el.classList.add('in', 'done'); }); }
 }, { passive: true });
 
 // ---- 3D ------------------------------------------------------------------------------------
