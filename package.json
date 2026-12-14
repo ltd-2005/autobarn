@@ -1,0 +1,24 @@
+{
+  "name": "autobarn",
+  "version": "1.0.0",
+  "description": "Website for an auto repair shop",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "prep-car": "node scripts/prep-car.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "playwright": "^1.66.0",
+    "sharp": "^0.35.6",
+    "vite": "^8.4.2"
+  }
+}
