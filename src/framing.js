@@ -9,9 +9,9 @@ export function cameraFor(aspect) {
   // mid widths (small laptops): pan so the parked car sits right of the intro card
   const mid = clamp((1.75 - aspect) / 0.35, 0, 1) * (1 - narrow);
   return {
-    fov: 30 + narrow * 16 + mid * 2,
-    position: [0.17 + narrow * 0.6 - mid * 0.6, 1.0 + narrow * 0.15, 9.6 + narrow * 2.6],
-    target: [-0.2 + narrow * 1.4 - mid * 1.0, 1.42 - narrow * 0.55, -1],
+    fov: 28 + narrow * 16 + mid * 2,
+    position: [-0.1 + narrow * 0.7 - mid * 0.6, 1.0 + narrow * 0.15, 9.6 + narrow * 2.6],
+    target: [-0.5 + narrow * 1.6 - mid * 0.9, 1.42 - narrow * 0.55, -1],
   };
 }
 

@@ -1,6 +1,6 @@
 import { chromium } from 'playwright';
 const [w, h, times, prefix, query] = [ +process.argv[2], +process.argv[3], process.argv[4].split(',').map(Number), process.argv[5], process.argv[6] || 'debug' ];
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
 page.on('console', m => console.log('console:', m.type(), m.text()));
 page.on('pageerror', e => console.log('pageerror', e.message));

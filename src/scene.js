@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { height, roadDist, roadX, noise, ROAD_HALF } from './terrain.js';
-import { Vehicle, CAR, restingVehicle } from './vehicle.js';
+import { Vehicle, CAR, restingVehicle, PLAN } from './vehicle.js';
 import { cameraFor } from './framing.js';
 
 const HAZE = new THREE.Color('#e9d8bf'); // must match --haze in CSS (horizon colour)
@@ -75,6 +75,102 @@ function grainTexture() {
   return t;
 }
 
+// Clods, pebbles and tyre-pressed grit as a normal map (multi-octave noise -> slopes).
+function groundNormalTexture() {
+  const s = 512, h = new Float32Array(s * s);
+  const rnd = mulberry(3);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    let v = 0, a = 1, f = 0.02;
+    for (let o = 0; o < 5; o++) { v += a * noise(x * f + o * 17, y * f - o * 9); a *= 0.5; f *= 2.1; }
+    h[y * s + x] = v;
+  }
+  // pebbles: small round bumps
+  for (let i = 0; i < 900; i++) {
+    const cx = rnd() * s, cy = rnd() * s, r = 1.5 + rnd() ** 2 * 6, k = 0.6 + rnd();
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const d = Math.hypot(x, y) / r; if (d > 1) continue;
+      const px = ((cx + x) | 0 + s) % s, py = ((cy + y) | 0 + s) % s;
+      h[py * s + px] += k * Math.sqrt(1 - d * d);
+    }
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = s;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    const l = h[y * s + ((x - 1 + s) % s)], r = h[y * s + ((x + 1) % s)];
+    const u = h[((y - 1 + s) % s) * s + x], d = h[((y + 1) % s) * s + x];
+    let nx = (l - r) * 1.6, ny = (u - d) * 1.6, nz = 1; const n = Math.hypot(nx, ny, nz);
+    const i = (y * s + x) * 4;
+    img.data[i] = (nx / n * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / n * 0.5 + 0.5) * 255; img.data[i + 2] = (nz / n * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+
+// Weathered fence along the left verge: leaning posts and two sagging wires.
+function fence(scene) {
+  const rnd = mulberry(11);
+  const posts = [], N = 22;
+  const postGeo = new THREE.BoxGeometry(0.1, 1.25, 0.1); postGeo.translate(0, 0.5, 0);
+  const mat = new THREE.MeshStandardMaterial({ color: '#6b5a48', roughness: 0.95 });
+  const mesh = new THREE.InstancedMesh(postGeo, mat, N);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < N; i++) {
+    const z = -22 + i * 2.7 + (rnd() - 0.5) * 0.4;
+    const off = ROAD_HALF + 2.3 + (rnd() - 0.5) * 0.3;
+    const x = roadX(Math.min(z, 30)) - off * Math.sqrt(1 + 0) ;
+    const y = height(x, z) - 0.12;
+    e.set((rnd() - 0.5) * 0.12, rnd() * 3, (rnd() - 0.5) * 0.14);
+    const sc = 0.85 + rnd() * 0.3;
+    m.compose(new THREE.Vector3(x, y, z), q.setFromEuler(e), new THREE.Vector3(1, sc, 1));
+    mesh.setMatrixAt(i, m);
+    posts.push(new THREE.Vector3(x, y + 1.0 * sc, z), new THREE.Vector3(x, y + 0.62 * sc, z));
+  }
+  mesh.castShadow = mesh.receiveShadow = true;
+  scene.add(mesh);
+  const wmat = new THREE.LineBasicMaterial({ color: '#4a4038', transparent: true, opacity: 0.75 });
+  for (const level of [0, 1]) {
+    const pts = [];
+    for (let i = 0; i < N - 1; i++) {
+      const a = posts[i * 2 + level], b = posts[(i + 1) * 2 + level];
+      for (let k = 0; k <= 8; k++) { const t = k / 8; pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(new THREE.Vector3(0, -0.07 * Math.sin(Math.PI * t), 0))); }
+    }
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wmat));
+  }
+}
+
+// Distant ridges and a few trees on the skyline, sunk into the haze by the fog.
+function horizon(scene) {
+  const rnd = mulberry(5);
+  const ridgeMat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 1 });
+  [[-120, 7, '#9aa88a', 0.012], [-180, 12, '#a7b2a0', 0.008]].forEach(([z, amp, col, f], j) => {
+    const g = new THREE.PlaneGeometry(520, 40, 160, 1);
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), top = p.getY(i) > 0;
+      p.setY(i, top ? -8 + amp * (0.55 * noise(x * f + j * 9, 1) + 0.45 * noise(x * f * 3.1, 4)) : -40);
+    }
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, ridgeMat(col)); mesh.position.z = z; scene.add(mesh);
+  });
+  // trees: trunk + two blobs, low-poly
+  const crown = new THREE.IcosahedronGeometry(1, 1), trunk = new THREE.CylinderGeometry(0.12, 0.18, 2, 5);
+  const cm = new THREE.MeshStandardMaterial({ color: '#6c7a45', roughness: 1, flatShading: true });
+  const tm = new THREE.MeshStandardMaterial({ color: '#5a4636', roughness: 1 });
+  const spots = [[-26, -34], [-31, -40], [-22, -44], [24, -30], [30, -38], [36, -26], [-40, -22]];
+  for (const [x, z] of spots) {
+    const s = 2.2 + rnd() * 1.6, y = height(x, z);
+    const t = new THREE.Mesh(trunk, tm); t.position.set(x, y + 1 * s * 0.6, z); t.scale.setScalar(s * 0.6); scene.add(t);
+    for (let k = 0; k < 3; k++) {
+      const c = new THREE.Mesh(crown, cm);
+      c.position.set(x + (rnd() - 0.5) * s * 0.8, y + s * (1.5 + rnd() * 0.6), z + (rnd() - 0.5) * s * 0.8);
+      c.scale.set(s * (0.7 + rnd() * 0.3), s * (0.6 + rnd() * 0.3), s * (0.7 + rnd() * 0.3));
+      c.castShadow = true; scene.add(c);
+    }
+  }
+}
+
 // Grass blades and stones scattered along the verges for scale and parallax.
 function scatter(scene) {
   const rnd = mulberry(7);
@@ -91,12 +187,12 @@ function scatter(scene) {
   blade.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
   blade.computeVertexNormals();
   const gmat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
-  const N = 3600, tufts = new THREE.InstancedMesh(blade, gmat, N);
+  const N = 7500, tufts = new THREE.InstancedMesh(blade, gmat, N);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
   const tint = new THREE.Color();
   let n = 0;
   for (let tries = 0; n < N && tries < N * 6; tries++) {
-    const z = -30 + rnd() * 34.5, x = roadX(Math.min(z, 12)) + (rnd() - 0.5) * 34;
+    const z = -30 + rnd() * 37, x = roadX(Math.min(z, 12)) + (rnd() - 0.5) * 40;
     const d = Math.abs(roadDist(x, z));
     if (d < ROAD_HALF + 0.15 && !(Math.abs(x - roadX(z)) < 0.22 && rnd() < 0.5)) continue; // keep the road clear (bar the crown)
     if (Math.abs(x - roadX(z)) < 0.22 && z > -4 && z < 3) continue;
@@ -114,13 +210,13 @@ function scatter(scene) {
   // stones
   const stone = new THREE.DodecahedronGeometry(1, 0);
   const smat = new THREE.MeshStandardMaterial({ color: '#8d8173', roughness: 0.95, flatShading: true });
-  const S = 260, stones = new THREE.InstancedMesh(stone, smat, S);
+  const S = 1100, stones = new THREE.InstancedMesh(stone, smat, S);
   let k = 0;
-  for (let tries = 0; k < S && tries < 4000; tries++) {
-    const z = -26 + rnd() * 38, lat = (rnd() - 0.5) * 2 * (ROAD_HALF + 1.6), x = roadX(z) + lat;
+  for (let tries = 0; k < S && tries < 9000; tries++) {
+    const z = -26 + rnd() * 40, lat = (rnd() - 0.5) * 2 * (ROAD_HALF + 1.6), x = roadX(z) + lat;
     const onTrack = Math.abs(Math.abs(lat) - 0.76) < 0.35;
     if (onTrack) continue; // the wheel paths are worn clear
-    const r = 0.02 + rnd() ** 3 * 0.12;
+    const r = 0.012 + rnd() ** 4 * 0.14;
     ps.set(x, height(x, z) - r * 0.35, z);
     q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3));
     sc.set(r * (1 + rnd() * 0.6), r * 0.6, r);
@@ -250,14 +346,19 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
   scene.add(sun, sun.target);
   scene.add(new THREE.HemisphereLight('#cfe3f0', '#7d6a4c', 1.0));
 
-  const ground = new THREE.Mesh(terrainGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0, map: grainTexture() }));
-  // grain map in world space
+  const ground = new THREE.Mesh(terrainGeometry(), new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.97, metalness: 0, map: grainTexture(),
+    normalMap: groundNormalTexture(), normalScale: new THREE.Vector2(0.9, 0.9),
+  }));
+  // grain and small-scale relief, mapped in world space
   ground.material.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = position.xz * 0.9;');
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n vMapUv = position.xz * 0.9;\n vNormalMapUv = position.xz * 0.55;');
   };
   ground.receiveShadow = true;
   scene.add(ground);
   scatter(scene);
+  fence(scene);
+  horizon(scene);
   const dust = new Dust(scene);
   const contact = new ContactShadow(scene);
 
@@ -315,8 +416,8 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
       vehicle.step(STEP); acc -= STEP;
       // dust from the rear wheels, more when braking
       const v = vehicle;
-      if (v.v > 0.4 && Math.random() < 0.55) {
-        const amt = 0.7 + Math.min(1.4, -v.a * 0.25);
+      if (Math.abs(v.v) > 0.4 && Math.random() < 0.55) {
+        const amt = 0.7 + Math.min(1.4, Math.abs(v.a) * 0.25);
         for (const i of [2, 3]) {
           const [wx, wz] = v.wheelXZ[i];
           dust.emit(wx, v.wheelY[i] - CAR.wheelR, wz, -Math.sin(v.heading) * v.v * 0.15, -Math.cos(v.heading) * v.v * 0.15, amt);
@@ -332,6 +433,18 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
   }
 
   const api = {
+    // 0..1 as the hero scrolls away: the car pulls off its mark and drives past the camera
+    setScroll(p) {
+      if (reducedMotion) return;
+      if (p > 0.005 && !vehicle.follow) vehicle.follow = true;
+      if (!vehicle.follow) return;
+      const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+      const t = PLAN.S_STOP + e * PLAN.DRIVE_OFF;
+      if (Math.abs(t - vehicle.sTarget) < 1e-4) return;
+      vehicle.sTarget = t; vehicle.settled = false;
+      running = true; done = false;
+      if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    },
     play() {
       if (reducedMotion) return;
       vehicle.reset(); done = false; running = true; acc = 0; last = performance.now();

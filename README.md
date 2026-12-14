@@ -1,13 +1,14 @@
 # Autobarn
 
-Website for an auto repair shop. Only the hero section is built so far.
+Website for Autobarn, an auto repair and restoration shop: a 3D hero followed by services, process, the shop, classic restoration and a booking form.
 
 Live: https://ltd-2005.github.io/autobarn/ (every push to `main` rebuilds and publishes `dist/` to the `gh-pages` branch).
 
 ## Hero section
 
-Hero for the auto repair shop site: the headline comes in first, then an old sedan climbs a
-bumpy dirt road over a hill, rolls to a stop and parks in front of the headline.
+The headline comes in first, then an old sedan climbs a bumpy dirt road over a hill and parks in
+front of the headline. The hero is pinned for a while as you scroll, and the car pulls off its mark
+and drives past the camera (scrolling back up reverses it onto its mark).
 
 ### Run
 
@@ -50,3 +51,11 @@ before launch. The credit line in the hero is there to meet the attribution term
 ### Placeholder copy
 
 The shop name "Hillside Garage", the headline and the intro text are placeholders.
+
+## Page motion
+
+- Smooth scroll with Lenis; scroll-linked reveals with GSAP ScrollTrigger (`src/main.js`).
+- Section stills in `public/img` are studio renders of the same car model: `npm run dev`, then
+  `CHROME_PATH=... node scripts/renders.mjs`.
+- The booking form posts to the URL in its `data-endpoint` attribute (e.g. a Formspree or
+  Basin form URL). It is empty for now, so the form asks visitors to phone instead.

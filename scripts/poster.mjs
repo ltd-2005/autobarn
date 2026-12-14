@@ -1,7 +1,7 @@
 // Renders the parked car (canvas only, transparent sky) to public/poster.webp, used when WebGL is unavailable.
 import { chromium } from 'playwright';
 import sharp from 'sharp';
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
 await page.goto('http://localhost:5173/?debug');
 await page.waitForFunction(() => window.__hero, null, { timeout: 60000 });
