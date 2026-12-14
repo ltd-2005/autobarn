@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { roofScreenY } from './framing.js';
 import { reducedMotion, lowPower, fancyPointer, coarse, params } from './env.js';
 import { setupFrames, paintPlaceholder } from './media.js';
-import { odometer, splitKinetic, splitChars, magnetic, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
+import { bakeClouds, odometer, splitKinetic, splitChars, magnetic, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -78,6 +78,8 @@ fontsReady.then(() => {
   }
   setupScroll();
   heroGo();
+  // clouds are baked off the critical path, then fade in
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => bakeClouds(lowPower ? 640 : 1200, lowPower ? 250 : 460).then((u) => { const c = document.createElement('div'); c.className = 'clouds'; c.style.backgroundImage = `url(${u})`; sky.append(c); requestAnimationFrame(() => c.classList.add('on')); }, () => {}), { timeout: 1500 });
 });
 const textReady = fontsReady.then(() => new Promise((r) => setTimeout(r, reducedMotion ? 0 : repeat ? 900 : 1700)));
 
@@ -157,12 +159,13 @@ function setupScroll() {
   ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (st) => trip(st.progress * 120) });
 
   const once = (el, start, fn) => ScrollTrigger.create({ trigger: el, start, once: true, onEnter: fn });
-  document.querySelectorAll('.kin').forEach((el) => once(el, 'top 86%', () => el.classList.add('in')));
+  const reveal = (el) => { el.classList.add('in'); setTimeout(() => el.classList.add('done'), 1400 + el.querySelectorAll('.kw').length * 55); };
+  document.querySelectorAll('.kin').forEach((el) => once(el, 'top 86%', () => reveal(el)));
   const stack = document.querySelector('.stack');
   once(stack, 'top 88%', () => stack.classList.add('in'));
 
   if (reducedMotion) {
-    document.querySelectorAll('.kin').forEach((el) => el.classList.add('in')); stack.classList.add('in');
+    document.querySelectorAll('.kin').forEach((el) => el.classList.add('in', 'done')); stack.classList.add('in');
     return;
   }
 
@@ -239,7 +242,7 @@ function splitWords(el) {
 let rw = innerWidth;
 addEventListener('resize', () => {
   sizeHero(); placeHeadline(); measureChars();
-  if (innerWidth !== rw) { rw = innerWidth; document.querySelectorAll('.kin').forEach((el) => { const was = el.classList.contains('in'); splitKinetic(el); if (was) el.classList.add('in'); }); }
+  if (innerWidth !== rw) { rw = innerWidth; document.querySelectorAll('.kin').forEach((el) => { const was = el.classList.contains('in'); splitKinetic(el); if (was) el.classList.add('in', 'done'); }); }
 }, { passive: true });
 
 // ---- 3D ------------------------------------------------------------------------------------

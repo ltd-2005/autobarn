@@ -187,3 +187,19 @@ export function tyreTracks(canvas, area) {
 }
 
 export { reducedMotion };
+
+// ---- sky: fair-weather cumulus, baked once in a worker (clouds.worker.js) so the main thread never waits ----
+export function bakeClouds(w = 1200, h = 460) {
+  return new Promise((res, rej) => {
+    let wk;
+    try { wk = new Worker(new URL('./clouds.worker.js', import.meta.url), { type: 'module' }); } catch (e) { rej(e); return; }
+    wk.onerror = rej;
+    wk.onmessage = ({ data }) => {
+      wk.terminate();
+      const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      cv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(data), w, h), 0, 0);
+      cv.toBlob((b) => res(b ? URL.createObjectURL(b) : cv.toDataURL()), 'image/png');
+    };
+    wk.postMessage({ w, h });
+  });
+}
