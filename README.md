@@ -2,6 +2,8 @@
 
 Website for an auto repair shop. Only the hero section is built so far.
 
+Live: https://ltd-2005.github.io/autobarn/ (every push to `main` rebuilds and publishes `dist/` to the `gh-pages` branch).
+
 ## Hero section
 
 Hero for the auto repair shop site: the headline comes in first, then an old sedan climbs a
