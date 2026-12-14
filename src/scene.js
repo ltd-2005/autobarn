@@ -6,68 +6,21 @@ import { height, roadDist, roadX, noise, ROAD_HALF } from './terrain.js';
 import { Vehicle, CAR, restingVehicle, PLAN } from './vehicle.js';
 import { cameraFor } from './framing.js';
 import { mountains, trees, flowers, foliage } from './landscape.js';
+import { startWorld } from './world.js';
 
 const HAZE = new THREE.Color('#e9d8bf'); // must match --haze in CSS (horizon colour)
 const STEP = 1 / 240;
 
-// Near-uniform grid that is dense around the road and coarse far away.
-function terrainGeometry() {
-  const nx = 220, nz = 260;
-  const warp = (u, span, k) => Math.sign(u) * span * (Math.exp(k * Math.abs(u)) - 1) / (Math.exp(k) - 1);
-  const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length);
-  const dirt = new THREE.Color('#9c7a57'), dirtDark = new THREE.Color('#6f5239'), rut = new THREE.Color('#5a4230');
-  const grass = new THREE.Color('#5e8a36'), grassDry = new THREE.Color('#86a84a'), grassDeep = new THREE.Color('#3c6a2a');
-  const hedge = new THREE.Color('#2c4a20');
-  const c = new THREE.Color();
-  let p = 0;
-  for (let j = 0; j <= nz; j++) {
-    // z from far (-140) to behind the camera (+22), densest around the climb and the stop
-    const v = j / nz;
-    const z = v < 0.7 ? -6 - warp(1 - v / 0.7, 300, 3.6) : -6 + ((v - 0.7) / 0.3) * 28;
-    for (let i = 0; i <= nx; i++) {
-      const u = (i / nx) * 2 - 1;
-      const x = roadX(Math.min(z, 12)) * 0.7 + warp(u, 280, 3.9);
-      const y = height(x, z);
-      pos[p] = x; pos[p + 1] = y; pos[p + 2] = z;
-      const d = Math.abs(roadDist(x, z));
-      const n1 = noise(x * 0.35, z * 0.35), n2 = noise(x * 2.1, z * 2.1), n3 = noise(x * 0.06 + 3, z * 0.06);
-      // fields
-      c.copy(grass).lerp(grassDry, n1 * 0.9).lerp(grassDeep, Math.max(0, n3 - 0.45) * 1.4);
-      c.multiplyScalar(0.88 + n2 * 0.22);
-      // past the valley: a patchwork of green pastures in different shades, hedged by darker lines
-      if (z < -30) {
-        const fx = x / 34 + noise(x * 0.01, z * 0.01) * 1.6, fz = z / 22 + noise(x * 0.012 + 5, z * 0.012) * 1.2;
-        const cell = noise(Math.floor(fx) * 1.7, Math.floor(fz) * 2.3), edge = Math.min(fx - Math.floor(fx), Math.ceil(fx) - fx, fz - Math.floor(fz), Math.ceil(fz) - fz);
-        const fieldCol = cell < 0.33 ? grassDeep : cell < 0.62 ? grassDry : cell < 0.8 ? grass : hedge;
-        const w = THREE.MathUtils.smoothstep(-z, 30, 60) * 0.75;
-        c.lerp(fieldCol, w);
-        if (edge < 0.035) c.lerp(hedge, w * 0.9);
-      }
-      // road
-      const roadMix = 1 - THREE.MathUtils.smoothstep(d, ROAD_HALF - 0.3, ROAD_HALF + 0.9);
-      if (roadMix > 0) {
-        const lat = Math.abs(x - roadX(z));
-        const tracks = Math.exp(-(((lat - 0.76) / 0.22) ** 2));
-        const dc = new THREE.Color().copy(dirt).lerp(dirtDark, n2 * 0.5).lerp(rut, tracks * 0.55);
-        // a strip of grass survives between the wheel tracks
-        const crown = Math.exp(-((lat / 0.28) ** 2)) * 0.6 * (0.6 + 0.4 * n2);
-        dc.lerp(grass, crown);
-        c.lerp(dc, roadMix);
-      }
-      col[p] = c.r; col[p + 1] = c.g; col[p + 2] = c.b;
-      p += 3;
-    }
-  }
-  const idx = [];
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1;
-    idx.push(a, d, b, b, d, e);
-  }
+// hand the main thread back between build steps, so the intro keeps animating while the hill goes up
+const yieldNow = () => (globalThis.scheduler?.yield ? scheduler.yield() : new Promise((r) => setTimeout(r, 0)));
+
+// Terrain from the worker's grid (see world-data.js): dense around the road, coarse far away.
+function terrainGeometry({ pos, col, idx, normal }) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   return g;
 }
 
@@ -87,34 +40,11 @@ function grainTexture() {
   return t;
 }
 
-// Clods, pebbles and tyre-pressed grit as a normal map (multi-octave noise -> slopes).
-function groundNormalTexture() {
-  const s = 512, h = new Float32Array(s * s);
-  const rnd = mulberry(3);
-  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
-    let v = 0, a = 1, f = 0.02;
-    for (let o = 0; o < 5; o++) { v += a * noise(x * f + o * 17, y * f - o * 9); a *= 0.5; f *= 2.1; }
-    h[y * s + x] = v;
-  }
-  // pebbles: small round bumps
-  for (let i = 0; i < 900; i++) {
-    const cx = rnd() * s, cy = rnd() * s, r = 1.5 + rnd() ** 2 * 6, k = 0.6 + rnd();
-    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-      const d = Math.hypot(x, y) / r; if (d > 1) continue;
-      const px = ((cx + x) | 0 + s) % s, py = ((cy + y) | 0 + s) % s;
-      h[py * s + px] += k * Math.sqrt(1 - d * d);
-    }
-  }
+// Clods, pebbles and tyre-pressed grit as a normal map, from the worker's pixels.
+function groundNormalTexture({ size: s, data }) {
   const cv = document.createElement('canvas'); cv.width = cv.height = s;
   const ctx = cv.getContext('2d'), img = ctx.createImageData(s, s);
-  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
-    const l = h[y * s + ((x - 1 + s) % s)], r = h[y * s + ((x + 1) % s)];
-    const u = h[((y - 1 + s) % s) * s + x], d = h[((y + 1) % s) * s + x];
-    let nx = (l - r) * 1.6, ny = (u - d) * 1.6, nz = 1; const n = Math.hypot(nx, ny, nz);
-    const i = (y * s + x) * 4;
-    img.data[i] = (nx / n * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / n * 0.5 + 0.5) * 255; img.data[i + 2] = (nz / n * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
-  }
-  ctx.putImageData(img, 0, 0);
+  img.data.set(data); ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return t;
@@ -309,7 +239,7 @@ async function loadModel(url, onProgress) {
   }
 }
 
-export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false }) {
+export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, world }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, alpha: true, powerPreference: 'high-performance' });
   // DPR capped: 1.5 on touch screens, 1.25 on low-power devices, 2 elsewhere
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
@@ -335,9 +265,11 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   scene.add(sun, sun.target);
   scene.add(new THREE.HemisphereLight('#cfe3f0', '#56693a', 1.0));
 
-  const ground = new THREE.Mesh(terrainGeometry(), new THREE.MeshStandardMaterial({
+  // the terrain, ranges and forests are built in a worker while the page animates
+  const data = await (world || startWorld({ lowPower }));
+  const ground = new THREE.Mesh(terrainGeometry(data.terrain), new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.97, metalness: 0, map: grainTexture(),
-    normalMap: groundNormalTexture(), normalScale: new THREE.Vector2(0.9, 0.9),
+    normalMap: groundNormalTexture(data.groundNormal), normalScale: new THREE.Vector2(0.9, 0.9),
   }));
   // grain and small-scale relief, mapped in world space
   ground.material.onBeforeCompile = (sh) => {
@@ -345,10 +277,13 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   };
   ground.receiveShadow = true;
   scene.add(ground);
+  await yieldNow();
   scatter(scene, lowPower ? 0.55 : 1);
   fence(scene);
+  await yieldNow();
   const css = getComputedStyle(document.documentElement), v = (n, d) => css.getPropertyValue(n).trim() || d;
-  const ranges = mountains(scene, { lowPower, colors: { top: v('--sky-top', '#93bdd2'), mid: v('--sky-mid', '#cddde1'), haze: v('--haze', '#e9d8bf') } });
+  const ranges = mountains(scene, { data, colors: { top: v('--sky-top', '#93bdd2'), mid: v('--sky-mid', '#cddde1'), haze: v('--haze', '#e9d8bf') } });
+  await yieldNow();
   trees(scene, { lowPower });
   flowers(scene, { density: lowPower ? 0.55 : 1 });
   const dust = new Dust(scene);
@@ -409,6 +344,12 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   let simOn = false, running = false, acc = 0, last = 0, raf = 0, visible = true, done = reducedMotion;
   pose();
   frameCamera();
+  // compile every shader without blocking the page (parallel compile where the GPU driver has it)
+  await renderer.compileAsync(scene, camera).catch(() => {});
+  // upload the textures one per task, so no single frame carries them all
+  const textures = new Set();
+  scene.traverse((o) => { if (o.material) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]) textures.add(o.material[k]); });
+  for (const t of textures) { renderer.initTexture(t); await yieldNow(); }
   renderer.render(scene, camera);
 
   function tick(now) {
@@ -480,6 +421,12 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
     get done() { return done; },
     onSettled: null,
   };
-  if (foliageUrl) loadOnce(foliageUrl).then((g) => { plants = foliage(scene, g, { lowPower }); if (!running) renderer.render(scene, camera); }, (e) => console.warn('foliage skipped', e));
+  // the plants' shaders compile off to the side, then the plants join the scene
+  if (foliageUrl) loadOnce(foliageUrl).then(async (g) => {
+    const group = new THREE.Group(), p = foliage(group, g, { lowPower });
+    await renderer.compileAsync(group, camera, scene).catch(() => {});
+    scene.add(group); plants = p;
+    if (!running) renderer.render(scene, camera);
+  }, (e) => console.warn('foliage skipped', e));
   return api;
 }

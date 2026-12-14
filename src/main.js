@@ -9,10 +9,12 @@ import { bakeClouds, odometer, splitKinetic, splitChars, rollLabels, tilt, follo
 import { grain, mottle, plate } from './texture.js';
 import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
+import { startWorld } from './world.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
-gsap.config({ force3D: true });
+// force3D stays on 'auto': tweened elements drop their GPU layer when the tween ends, instead of
+// every animated card, row and letter keeping one for good.
 gsap.ticker.lagSmoothing(0);
 
 const root = document.documentElement;
@@ -98,7 +100,7 @@ fontsReady.then(() => {
 });
 const textReady = fontsReady.then(() => new Promise((r) => setTimeout(r, reducedMotion ? 0 : repeat ? 900 : 1700)));
 
-let hero3d = null, heroP = 0, lenis = null;
+let hero3d = null, heroP = 0, lenis = null, footLive = false;
 const sbar = customScrollbar({ scrollTo: (y, immediate) => (lenis ? lenis.scrollTo(y, { immediate, force: true, duration: 0.9 }) : window.scrollTo({ top: y, behavior: immediate ? 'instant' : 'smooth' })) });
 
 // ---- pointer: one cached position, applied once per frame -------------------------------------
@@ -156,9 +158,11 @@ function heroFrame() {
 function setupScroll() {
   if (!reducedMotion) {
     lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, smoothWheel: true });
-    lenis.on('scroll', (l) => { ScrollTrigger.update(); view.vel = l.velocity; });
-    gsap.ticker.add((t) => lenis.raf(t * 1000));
-    lenis.on('scroll', () => sbar.draw());
+    lenis.on('scroll', (l) => { ScrollTrigger.update(); view.vel = l.velocity; sbar.draw(l.animatedScroll); });
+    // Lenis moves the page first in each tick, before any tween writes styles, so its scrollTo and the
+    // scroll reads after it never force a layout halfway through the frame
+    gsap.ticker.add((t) => lenis.raf(t * 1000), false, true);
+    sbar.external();
     document.querySelectorAll('a[href^="#"]').forEach((a) => a.addEventListener('click', (e) => {
       const id = a.getAttribute('href'); if (id.length < 2) return;
       const t = document.querySelector(id); if (!t) return;
@@ -185,7 +189,7 @@ function setupScroll() {
   ScrollTrigger.create({ trigger: resto, endTrigger: '.tape-2', start: 'top 55%', end: 'bottom 45%', onToggle: (st) => root.classList.toggle('night', st.isActive) });
 
   const foot = document.querySelector('.foot');
-  ScrollTrigger.create({ trigger: foot, start: 'top bottom', end: 'bottom top', onToggle: (st) => foot.classList.toggle('live', st.isActive) });
+  ScrollTrigger.create({ trigger: foot, start: 'top bottom', end: 'bottom top', onToggle: (st) => { footLive = st.isActive; foot.classList.toggle('live', st.isActive); } });
 
   if (reducedMotion) {
     document.querySelectorAll('.kin').forEach((el) => el.classList.add('in', 'done'));
@@ -252,7 +256,7 @@ function setupScroll() {
   const mq = gsap.to(track, { xPercent: -50, ease: 'none', duration: 46, repeat: -1 });
   mq.totalTime(46 * 100);
   let dir = 1;
-  lenis?.on('scroll', (l) => { if (l.direction) dir = l.direction; gsap.to(mq, { timeScale: dir * (1 + Math.min(6, Math.abs(l.velocity) * 0.25)), duration: 0.35, overwrite: true }); });
+  lenis?.on('scroll', (l) => { if (l.direction) dir = l.direction; if (mq.paused()) return; gsap.to(mq, { timeScale: dir * (1 + Math.min(6, Math.abs(l.velocity) * 0.25)), duration: 0.35, overwrite: true }); });
   track.addEventListener('pointerenter', () => gsap.to(mq, { timeScale: dir * 0.15, duration: 0.4, overwrite: true }));
   track.addEventListener('pointerleave', () => gsap.to(mq, { timeScale: dir, duration: 0.6, overwrite: true }));
   ScrollTrigger.create({ trigger: '.reviews', start: 'top bottom', end: 'bottom top', onToggle: (st) => mq.paused(!st.isActive) });
@@ -267,7 +271,7 @@ function setupScroll() {
   // footer lettering thins out with scroll speed
   const rowsF = gsap.utils.toArray('.stack .row > span:last-child');
   let lastF = 0;
-  gsap.ticker.add(() => { const s = Math.round((800 - Math.min(1, Math.abs(view.vel) / 40) * 500) / 10) * 10; if (s !== lastF) { lastF = s; rowsF.forEach((r) => (r.style.fontWeight = s)); } });
+  gsap.ticker.add(() => { if (!footLive) return; const s = Math.round((800 - Math.min(1, Math.abs(view.vel) / 40) * 500) / 10) * 10; if (s !== lastF) { lastF = s; rowsF.forEach((r) => (r.style.fontWeight = s)); } });
 
   // triggers made before the process pin must be measured after it, or they ignore its spacer
   ScrollTrigger.sort(); ScrollTrigger.refresh();
@@ -309,16 +313,18 @@ addEventListener('resize', () => {
 }, { passive: true });
 
 // ---- 3D ------------------------------------------------------------------------------------
-function webglOk() {
-  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch { return false; }
-}
+// a cheap check: making a throwaway GL context costs tens of milliseconds; if the real one fails,
+// createHero throws and the poster shows instead
+const webglOk = () => !!(window.WebGL2RenderingContext || window.WebGLRenderingContext);
 function showPoster() { canvas.hidden = true; poster.hidden = false; loader.classList.add('done'); }
 
 async function start() {
   if (!webglOk()) return showPoster();
+  // the landscape starts building in a worker while the 3D code downloads
+  const world = startWorld({ lowPower });
   try {
     const { createHero } = await import('./scene.js');
-    hero3d = await createHero(canvas, { reducedMotion, lowPower, coarse, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
+    hero3d = await createHero(canvas, { reducedMotion, lowPower, coarse, world, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
   } catch (err) {
     console.error('Hero 3D failed, using the poster instead', err);
     return showPoster();
