@@ -78,15 +78,17 @@ const treeShader = (m) => {
   };
   return m;
 };
+// Far trees are a few dozen pixels tall, so they are as cheap as a silhouette allows:
+// a spruce is two stacked open cones (9 triangles), a crown a lumpy octahedron (8).
 function farSpruce() {
   const parts = [];
-  for (let k = 0; k < 3; k++) { const g = new THREE.ConeGeometry(0.42 - k * 0.1, 0.55 - k * 0.05, 6, 1, true); g.translate(0, 0.3 + k * 0.3, 0); parts.push(g); }
+  [[0.42, 0.7, 5, 0.38], [0.28, 0.6, 4, 0.82]].forEach(([r, h, seg, y]) => { const g = new THREE.ConeGeometry(r, h, seg, 1, true); g.translate(0, y, 0); parts.push(g); });
   return merge(parts);
 }
 function farCrown() {
-  const g = new THREE.IcosahedronGeometry(0.5, 0), p = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.OctahedronGeometry(0.55, 0), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.85 + 0.3 * noise(v.x * 4 + 3, v.y * 4 + v.z * 3)); v.y = v.y * 0.8 + 0.42; p.setXYZ(i, v.x, v.y, v.z); }
-  return g.toNonIndexed();
+  return g; // already non-indexed: faces stay flat
 }
 function forestMeshes(scene, kinds) {
   const geos = [farSpruce(), farCrown()];
@@ -112,16 +114,16 @@ export function mountains(scene, { colors = {}, data } = {}) {
   return { setHeight(h) { sky.uH.value = h; } };
 }
 
-// Spruce: three stacked, slightly drooping cones merged into one geometry.
+// Spruce: three stacked, slightly drooping open cones merged into one geometry (18 triangles).
+// No trunk: the lowest skirt hides it at the 40 m and more these trees stand from the camera.
 function spruceGeometry() {
   const parts = [];
-  for (let k = 0; k < 4; k++) {
-    const r = 0.95 - k * 0.2, h = 1.25 - k * 0.15, g = new THREE.ConeGeometry(r, h, 7, 1, true);
+  for (let k = 0; k < 3; k++) {
+    const r = 0.95 - k * 0.24, h = 1.4 - k * 0.2, g = new THREE.ConeGeometry(r, h, 6, 1, true);
     const p = g.attributes.position;
     for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) - 0.12 * Math.sin(i * 1.7)); // ragged skirt
-    g.translate(0, 0.55 + k * 0.62, 0); parts.push(g);
+    g.translate(0, 0.62 + k * 0.78, 0); parts.push(g);
   }
-  const trunk = new THREE.CylinderGeometry(0.07, 0.11, 0.8, 5); trunk.translate(0, 0.25, 0); parts.push(trunk);
   return merge(parts);
 }
 function merge(geos) {
@@ -132,9 +134,9 @@ function merge(geos) {
   return g;
 }
 
-// Lumpy deciduous crown: a subdivided sphere pushed in and out by noise.
+// Lumpy deciduous crown: a subdivided sphere pushed in and out by noise (180 triangles, was 320).
 function crownGeometry(seed) {
-  const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position, v = new THREE.Vector3();
+  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const n = noise(v.x * 2.2 + seed, v.y * 2.2 + v.z * 1.3) * 0.5 + noise(v.x * 5.1, v.z * 5.1 + seed) * 0.25;
@@ -175,7 +177,7 @@ export function trees(scene, { lowPower = false } = {}) {
   const cmat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true });
   const CAP = lowPower ? 420 : 760;
   const blobs = crowns.map((g) => new THREE.InstancedMesh(g, cmat, CAP));
-  const trunkGeo = new THREE.CylinderGeometry(0.1, 0.2, 1, 6); trunkGeo.translate(0, 0.5, 0);
+  const trunkGeo = new THREE.CylinderGeometry(0.1, 0.2, 1, 5, 1, true); trunkGeo.translate(0, 0.5, 0);
   const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: '#4d3c2f', roughness: 1 }), 220);
   const bn = [0, 0]; let tn = 0;
   const spots = [[-26, -40], [-31, -46], [-19, -52], [24, -42], [30, -48], [40, -38], [-44, -38], [16, -56], [48, -46], [-52, -50], [-8, -64], [56, -58], [-64, -56], [6, -70]];
@@ -200,8 +202,10 @@ export function trees(scene, { lowPower = false } = {}) {
       blobs[w].setColorAt(bn[w]++, tint.set(leafCol).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08));
     }
   }
-  blobs.forEach((b, i) => { b.count = bn[i]; b.castShadow = true; b.receiveShadow = true; scene.add(b); });
-  trunks.count = tn; trunks.castShadow = true; scene.add(trunks);
+  // these stand 30 m and more up the hill, well outside the sun's shadow box around the car,
+  // so they skip the shadow pass (it used to draw all of them a second time for nothing)
+  blobs.forEach((b, i) => { b.count = bn[i]; b.castShadow = false; b.receiveShadow = true; scene.add(b); });
+  trunks.count = tn; trunks.castShadow = false; scene.add(trunks);
 
   barn(scene, -46, -118);
 }
@@ -227,7 +231,7 @@ function barn(scene, x, z) {
 export function flowers(scene, { density = 1 } = {}) {
   const rnd = mulberry(31), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), tint = new THREE.Color();
   const head = new THREE.IcosahedronGeometry(1, 0);
-  const stem = new THREE.CylinderGeometry(0.006, 0.008, 1, 3); stem.translate(0, 0.5, 0);
+  const stem = new THREE.CylinderGeometry(0.006, 0.008, 1, 3, 1, true); stem.translate(0, 0.5, 0); // open: 6 triangles
   const N = Math.round(2600 * density);
   const heads = new THREE.InstancedMesh(head, new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 }), N);
   const stems = new THREE.InstancedMesh(stem, new THREE.MeshStandardMaterial({ color: '#6a6f3a', roughness: 1 }), N);
