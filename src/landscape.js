@@ -22,8 +22,8 @@ function ridged(x, z, oct, seed) {
 // Tree-crown bumps as a normal map: reads as forest canopy on the near range.
 function canopyNormal() {
   const s = 256, h = new Float32Array(s * s), rnd = mulberry(21);
-  for (let i = 0; i < 1400; i++) {
-    const cx = rnd() * s, cy = rnd() * s, r = 2.5 + rnd() * 4.5;
+  for (let i = 0; i < 2600; i++) {
+    const cx = rnd() * s, cy = rnd() * s, r = 3 + rnd() * 4;
     for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
       const d = Math.hypot(x, y) / r; if (d > 1) continue;
       const px = (((cx + x) | 0) % s + s) % s, py = (((cy + y) | 0) % s + s) % s;
@@ -40,6 +40,17 @@ function canopyNormal() {
   }
   ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+  // shade: deep gaps between crowns, crowns lit from above, so the slope reads as treetops
+  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = s;
+  const ctx2 = cv2.getContext('2d'), img2 = ctx2.createImageData(s, s);
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
+    const v = h[y * s + x], up = h[((y - 1 + s) % s) * s + x], i = (y * s + x) * 4;
+    const l = v <= 0 ? 0.42 : Math.min(1.12, 0.62 + v * 0.16 + (v - up) * 0.25);
+    img2.data[i] = img2.data[i + 1] = img2.data[i + 2] = Math.min(255, l * 228); img2.data[i + 3] = 255;
+  }
+  ctx2.putImageData(img2, 0, 0);
+  const sh = new THREE.CanvasTexture(cv2); sh.wrapS = sh.wrapT = THREE.RepeatWrapping; sh.anisotropy = 8; sh.colorSpace = THREE.NoColorSpace;
+  t.shade = sh;
   return t;
 }
 
@@ -49,12 +60,12 @@ function canopyNormal() {
 const sky = { uSkyTop: { value: new THREE.Color() }, uSkyMid: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uH: { value: 900 } };
 const srgb = (h) => new THREE.Color().setStyle(h, THREE.NoColorSpace);
 function rangeMaterial(normalMap, uvScale) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, fog: false, normalMap, normalScale: new THREE.Vector2(0.8, 0.8) });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, fog: false, normalMap, map: normalMap.shade, normalScale: new THREE.Vector2(1.4, 1.4) });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, sky);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float air;\nvarying float vAir;')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvNormalMapUv = position.xz * ${uvScale.toFixed(5)};\nvAir = air;`);
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvNormalMapUv = vec2(position.x, position.y * 1.6 + position.z * 0.12) * ${uvScale.toFixed(5)};\nvMapUv = vNormalMapUv;\nvAir = air;`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uSkyTop, uSkyMid, uHaze;\nuniform float uH;\nvarying float vAir;')
       .replace('#include <dithering_fragment>', `
@@ -103,10 +114,72 @@ function range(scene, { D, width, depth, peak, scale, seed, nx, nz, colors, air,
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('air', new THREE.BufferAttribute(airA, 1));
   g.setIndex(idx); g.computeVertexNormals();
-  const mesh = new THREE.Mesh(g, rangeMaterial(normalMap, 1 / (D * 0.018)));
+  const mesh = new THREE.Mesh(g, rangeMaterial(normalMap, 1 / (D * 0.11)));
   mesh.matrixAutoUpdate = false; mesh.updateMatrix();
   scene.add(mesh);
-  return mesh;
+  return { pos, air: airA, nx, nz, D, base, top };
+}
+
+// Forest on a range: instanced spruces and round crowns standing on its heightfield, so the
+// slopes read as wooded hills up to the ridgelines. Trees are scaled with distance (each one
+// covers roughly the same few dozen pixels) and take the same sky mix as the slope under them.
+const treeShader = (m) => {
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, sky);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float air;\nvarying float vAir;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAir = air;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uSkyTop, uSkyMid, uHaze;\nuniform float uH;\nvarying float vAir;')
+      .replace('#include <dithering_fragment>', `
+        float t = clamp(((1.0 - gl_FragCoord.y / uH) + 0.04) / 1.08, 0.0, 1.0);
+        vec3 bg = t < 0.42 ? mix(uSkyTop, uSkyMid, t / 0.42) : mix(uSkyMid, uHaze, clamp((t - 0.42) / 0.28, 0.0, 1.0));
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, bg, vAir);
+        #include <dithering_fragment>`);
+  };
+  return m;
+};
+function farSpruce() {
+  const parts = [];
+  for (let k = 0; k < 3; k++) { const g = new THREE.ConeGeometry(0.42 - k * 0.1, 0.55 - k * 0.05, 6, 1, true); g.translate(0, 0.3 + k * 0.3, 0); parts.push(g); }
+  return merge(parts);
+}
+function farCrown() {
+  const g = new THREE.IcosahedronGeometry(0.5, 0), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.85 + 0.3 * noise(v.x * 4 + 3, v.y * 4 + v.z * 3)); v.y = v.y * 0.8 + 0.42; p.setXYZ(i, v.x, v.y, v.z); }
+  return g.toNonIndexed();
+}
+function rangeForest(scene, R, { count, size, seed, spruceShare, greens, xSpan }) {
+  const rnd = mulberry(seed), { pos, air, nx, nz, D, base } = R;
+  const geos = [farSpruce(), farCrown()], made = [[], []];
+  const at = (i, j) => (j * (nx + 1) + i);
+  for (let n = 0; n < count * 3 && made[0].length + made[1].length < count; n++) {
+    const fx = 0.5 + (rnd() - 0.5) * xSpan, fz = 0.08 + rnd() * 0.9;
+    const u = fx * nx, w = fz * nz, i = Math.min(nx - 1, u | 0), j = Math.min(nz - 1, w | 0), a = u - i, b = w - j;
+    const k00 = at(i, j), k10 = at(i + 1, j), k01 = at(i, j + 1), k11 = at(i + 1, j + 1);
+    const lerp4 = (arr, o, st) => (arr[k00 * st + o] * (1 - a) + arr[k10 * st + o] * a) * (1 - b) + (arr[k01 * st + o] * (1 - a) + arr[k11 * st + o] * a) * b;
+    const x = lerp4(pos, 0, 3), y = lerp4(pos, 1, 3), z = lerp4(pos, 2, 3), ai = lerp4(air, 0, 1);
+    if (y < base + (R.top - base) * 0.12 && rnd() < 0.7) continue;
+    const kind = rnd() < spruceShare ? 0 : 1;
+    made[kind].push([x, y - size * 0.08, z, size * (0.7 + rnd() * 0.6), rnd() * 6.28, ai, rnd()]);
+  }
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
+  made.forEach((list, kind) => {
+    if (!list.length) return;
+    const mesh = new THREE.InstancedMesh(geos[kind], treeShader(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, fog: false, flatShading: true })), list.length);
+    const airI = new Float32Array(list.length);
+    list.forEach(([x, y, z, s, r, ai, h], k) => {
+      e.set(0, r, 0); q.setFromEuler(e);
+      m4.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(s * (kind ? 1.1 : 1), s * (kind ? 0.9 : 1.15), s * (kind ? 1.1 : 1)));
+      mesh.setMatrixAt(k, m4);
+      c.set(greens[kind][(h * greens[kind].length) | 0]).multiplyScalar(0.88 + h * 0.24);
+      mesh.setColorAt(k, c); airI[k] = ai;
+    });
+    mesh.geometry = mesh.geometry.clone();
+    mesh.geometry.setAttribute('air', new THREE.InstancedBufferAttribute(airI, 1));
+    mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
+    scene.add(mesh);
+  });
 }
 
 export function mountains(scene, { lowPower = false, colors = {} } = {}) {
@@ -114,12 +187,17 @@ export function mountains(scene, { lowPower = false, colors = {} } = {}) {
   const canopy = canopyNormal(), q = lowPower ? 0.6 : 1;
   const R = (n) => Math.round(n * q);
   // far to near, so the nearer ranges draw over the farther ones
-  range(scene, { D: 2600, width: 7600, depth: 1500, peak: 4.8, scale: 900, seed: 3, nx: R(420), nz: R(54),
+  const far = range(scene, { D: 2600, width: 7600, depth: 1500, peak: 4.8, scale: 900, seed: 3, nx: R(420), nz: R(54),
     colors: ['#4d6b58', '#6f8c6e', '#3c5747', '#4d6b58'], air: 0.42, mist: 0.4, normalMap: canopy });
-  range(scene, { D: 1250, width: 3800, depth: 760, peak: 3.0, scale: 430, seed: 9, nx: R(460), nz: R(70),
+  const mid = range(scene, { D: 1250, width: 3800, depth: 760, peak: 3.0, scale: 430, seed: 9, nx: R(460), nz: R(70),
     colors: ['#36583a', '#5f8250', '#263f29', '#36583a'], air: 0.24, mist: 0.45, normalMap: canopy });
-  range(scene, { D: 520, width: 1700, depth: 340, peak: 2.0, scale: 190, seed: 17, nx: R(520), nz: R(84),
+  const near = range(scene, { D: 520, width: 1700, depth: 340, peak: 2.0, scale: 190, seed: 17, nx: R(520), nz: R(84),
     colors: ['#2f5226', '#58803a', '#1f3a19', '#2f5226'], air: 0.1, mist: 0.5, normalMap: canopy });
+  // every range is forested to the ridgelines: dark spruce with lighter round crowns between
+  const spruce = ['#24401f', '#2c4a24', '#1f3a1c', '#33522a'], crown = ['#2f5524', '#3a6228', '#436c2c', '#355b26'];
+  rangeForest(scene, far, { count: R(14000), size: 15, seed: 41, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.56 });
+  rangeForest(scene, mid, { count: R(17000), size: 6.8, seed: 42, spruceShare: 0.62, greens: [spruce, crown], xSpan: 0.56 });
+  rangeForest(scene, near, { count: R(22000), size: 3.3, seed: 43, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.5 });
   // the shader needs the drawing-buffer height to find where each pixel sits on the sky
   return { setHeight(h) { sky.uH.value = h; } };
 }
