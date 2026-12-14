@@ -67,7 +67,7 @@ License: "Old Rusty Car 2" by Renafox on Sketchfab is CC BY-NC 4.0 (non-commerci
 
 ## Foliage models
 
-`public/models/foliage.glb` (0.8 MB) packs the plants used along the hero verges from three downloads (38 MB together): ferns, dry bushes, grass clumps and small flowers. The palms in the Florida set are left out.
+`public/models/foliage.glb` (0.8 MB) packs the plants used along the hero verges from three downloads (38 MB together): ferns, grass clumps and small flowers (the file also holds two dry bushes, unused since the hills went all green). The palms in the Florida set are left out.
 
     node scripts/pack-foliage.mjs path/to/some_foliage.glb path/to/florida_foliage.glb path/to/stylized_foliage.glb
 
