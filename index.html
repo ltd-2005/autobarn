@@ -3,50 +3,156 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hillside Garage hero</title>
-<meta name="claude:search" content="A website hero section for an auto repair shop. A large headline appears over a hazy late-afternoon sky, then an old rusty sedan climbs a bumpy dirt road over a hill, bouncing on its springs, and stops in front of the text. Built with three.js; also called a landing page header or 3D car intro.">
-<meta name="description" content="Hillside Garage: honest auto repair, diagnostics and classic car restoration.">
+<title>Autobarn — auto repair and restoration</title>
+<meta name="claude:search" content="A website for a small auto repair and restoration shop. An old rusty sedan climbs a bumpy dirt road over a hill and parks in front of a giant headline, then drives off as you scroll; below are services, how a repair goes, the shop, classic restoration and a booking form. Off-white paper look with column lines, tight grotesk type and smooth scroll reveals.">
+<meta name="description" content="Autobarn: diagnostics, brakes, engines and classic car restoration. Straight answers and written quotes before any work.">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Archivo:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="preload" href="./models/car.glb" as="fetch" crossorigin>
 <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
-<header class="hero" id="top" data-model="models/car.glb">
-  <div class="sky" aria-hidden="true"></div>
+<div class="curtain" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="cols" aria-hidden="true"></div>
+<div class="grain" aria-hidden="true"></div>
 
-  <h1 class="headline">
-    <span class="line"><span>Keep it</span></span>
-    <span class="line"><span>rolling.</span></span>
-  </h1>
-
-  <canvas class="stage" aria-hidden="true"></canvas>
-  <img class="poster" src="./poster.webp" alt="" aria-hidden="true" hidden>
-
-  <nav class="nav" aria-label="Main">
-    <a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22 L12 10 L17 17 L21 12 L28 22 Z" fill="currentColor"/><circle cx="10" cy="25" r="3" fill="currentColor"/><circle cx="22" cy="25" r="3" fill="currentColor"/></svg>Hillside Garage</a>
-    <ul>
-      <li><a href="#services">Services</a></li>
-      <li><a href="#about">About</a></li>
-      <li><a href="#contact">Contact</a></li>
-    </ul>
-    <a class="btn btn-small" href="#book">Book a repair</a>
+<header class="bar">
+  <a class="brand" href="#top" aria-label="Autobarn, back to top">Autobarn</a>
+  <p class="meta mono">Repairs &amp; restoration<br>Mon–Sat, 8:00–18:00</p>
+  <p class="status mono"><span class="dot" aria-hidden="true"></span>Booking this week</p>
+  <nav aria-label="Main">
+    <a href="#services">Services</a>
+    <a href="#process">Process</a>
+    <a href="#shop">The shop</a>
+    <a class="pill" href="#book">Book a repair</a>
   </nav>
-
-  <div class="intro">
-    <p class="lede">Diagnostics, brakes, engines and classic restoration. We look after the car you drive today and the one you&#39;ve kept for thirty years.</p>
-    <div class="ctas">
-      <a class="btn" href="#book">Book a repair</a>
-      <a class="btn btn-ghost" href="#services">See services</a>
-    </div>
-  </div>
-
-  <div class="loader" role="status" aria-live="polite"><span class="bar"><span></span></span><span class="label">Bringing the car round</span></div>
-  <button class="replay" type="button" hidden>Replay</button>
-  <p class="credit">Car model: “Old Rusty Car 2” by <a href="https://sketchfab.com/kryik1023">Renafox</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></p>
 </header>
+
+<main id="top">
+  <section class="hero-pin" aria-labelledby="hero-title" data-model="models/car.glb">
+    <div class="hero">
+      <div class="sky" aria-hidden="true"></div>
+      <h1 class="headline" id="hero-title">
+        <span class="line"><span>Keep it</span></span>
+        <span class="line l2"><span>rolling.</span><svg class="scribble" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M6 26 C 120 10, 260 8, 420 14 S 560 22, 594 12 M40 34 C 180 26, 320 24, 470 28"/></svg></span>
+      </h1>
+      <canvas class="stage" aria-hidden="true"></canvas>
+      <img class="poster" src="./poster.webp" alt="" aria-hidden="true" hidden>
+      <div class="hero-foot">
+        <p class="lede">Diagnostics, brakes, engines and classic restoration. Straight answers, a written quote before we touch anything, and your old parts in the boot.</p>
+        <div class="ctas"><a class="btn" href="#book">Book a repair</a><a class="btn ghost" href="#services">What we fix</a></div>
+      </div>
+      <p class="scroll-cue mono" aria-hidden="true"><span></span>Scroll</p>
+      <div class="loader mono" role="status" aria-live="polite"><span class="bar-track"><span></span></span><span>Bringing the car round</span></div>
+    </div>
+  </section>
+
+  <section class="sec services" id="services" aria-labelledby="services-title">
+    <div class="sec-head">
+      <p class="label mono"><span>01</span>What we fix</p>
+      <h2 class="title reveal-lines" id="services-title">Anything with wheels and a worried owner.</h2>
+    </div>
+    <ol class="svc">
+      <li><a href="#book"><span class="n mono">01</span><span class="name">Diagnostics</span><span class="desc">Warning lights, odd noises, smells that weren't there last week. We find the cause first.</span><span class="arr" aria-hidden="true">→</span></a></li>
+      <li><a href="#book"><span class="n mono">02</span><span class="name">Brakes &amp; suspension</span><span class="desc">Pads, discs, drums, shocks, bushes. Stops straight, rides level.</span><span class="arr" aria-hidden="true">→</span></a></li>
+      <li><a href="#book"><span class="n mono">03</span><span class="name">Engine &amp; gearbox</span><span class="desc">Timing belts, head gaskets, clutches, rebuilds when a repair won't do.</span><span class="arr" aria-hidden="true">→</span></a></li>
+      <li><a href="#book"><span class="n mono">04</span><span class="name">Servicing</span><span class="desc">Oil, filters, fluids and a proper look underneath, on a schedule that suits the car.</span><span class="arr" aria-hidden="true">→</span></a></li>
+      <li><a href="#book"><span class="n mono">05</span><span class="name">Electrics</span><span class="desc">Charging, starting, lighting and the wiring someone else already had a go at.</span><span class="arr" aria-hidden="true">→</span></a></li>
+      <li><a href="#restoration"><span class="n mono">06</span><span class="name">Classic restoration</span><span class="desc">Rust repair, rewiring and recommissioning for cars that have been sitting.</span><span class="arr" aria-hidden="true">→</span></a></li>
+    </ol>
+  </section>
+
+  <section class="sec process" id="process" aria-labelledby="process-title">
+    <div class="sec-head">
+      <p class="label mono"><span>02</span>How a repair goes</p>
+      <h2 class="title reveal-lines" id="process-title">No surprises on the bill.</h2>
+    </div>
+    <div class="track" aria-hidden="true"><span></span></div>
+    <ol class="steps">
+      <li><span class="big">1</span><h3>Book a slot</h3><p>Online or by phone. Tell us what it's doing, and when it started.</p></li>
+      <li><span class="big">2</span><h3>We diagnose</h3><p>We find the fault, photograph it, and call you before anything else happens.</p></li>
+      <li><span class="big">3</span><h3>You approve</h3><p>A written quote with parts and labour split out. Nothing outside it without your say-so.</p></li>
+      <li><span class="big">4</span><h3>Drive away</h3><p>We explain what we did. The old parts are in the boot if you want to see them.</p></li>
+    </ol>
+  </section>
+
+  <section class="sec shop" id="shop" aria-labelledby="shop-title">
+    <div class="sec-head">
+      <p class="label mono"><span>03</span>The shop</p>
+      <h2 class="visually-hidden" id="shop-title">The shop</h2>
+    </div>
+    <p class="statement" data-words>We're a small workshop. We tell you what's wrong in plain words, show you the worn part, and only fix what you've agreed to.</p>
+    <div class="shop-grid">
+      <figure class="shot"><div class="shot-in"><img src="./img/headlight.webp" alt="Close-up of a rusty 1950s sedan's twin headlights and chrome grille" loading="lazy" width="1600" height="1100"></div></figure>
+      <ul class="promises">
+        <li><span class="mono">A</span><h3>Written quotes</h3><p>Before any work starts, itemised, and we stick to it.</p></li>
+        <li><span class="mono">B</span><h3>Your parts back</h3><p>Everything we replace goes in the boot, so you can see why.</p></li>
+        <li><span class="mono">C</span><h3>Any age of car</h3><p>Last year's hatchback or something your grandfather bought new.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec dark" id="restoration" aria-labelledby="resto-title">
+    <div class="sec-head">
+      <p class="label mono"><span>04</span>Classic restoration</p>
+    </div>
+    <h2 class="giant" id="resto-title"><span class="g1">Rust</span><span class="g2">isn't the end of it.</span></h2>
+    <figure class="profile"><img src="./img/profile.webp" alt="Side profile of a rusty four-door sedan with tail fins" loading="lazy" width="2000" height="900"></figure>
+    <div class="resto-cols">
+      <p class="mono small">What a restoration covers</p>
+      <ul class="resto-list">
+        <li>Rust cut out and new metal let in, not filled over</li>
+        <li>Brakes, fuel and cooling systems rebuilt from scratch</li>
+        <li>Rewiring with the original routing where we can</li>
+        <li>Recommissioning cars that have sat for years</li>
+      </ul>
+      <figure class="fin"><img src="./img/fin.webp" alt="Rear three-quarter view of the sedan's chrome-edged tail fin and stacked tail lights" loading="lazy" width="1200" height="1300"></figure>
+    </div>
+  </section>
+
+  <section class="sec book" id="book" aria-labelledby="book-title">
+    <div class="sec-head">
+      <p class="label mono"><span>05</span>Book a repair</p>
+    </div>
+    <div class="book-grid">
+      <div>
+        <h2 class="title reveal-lines" id="book-title">Tell us what it's doing.</h2>
+        <dl class="contact">
+          <div><dt class="mono">Phone</dt><dd><a href="tel:+10000000000">(000) 000-0000</a></dd></div>
+          <div><dt class="mono">Workshop</dt><dd>12 Example Road, Your Town</dd></div>
+          <div><dt class="mono">Hours</dt><dd>Mon–Fri 8:00–18:00<br>Sat 9:00–14:00</dd></div>
+        </dl>
+        <p class="sample mono">Phone, address and hours are placeholders.</p>
+      </div>
+      <form class="form" data-endpoint="" novalidate>
+        <label><span class="mono">Your name</span><input name="name" autocomplete="name" required></label>
+        <label><span class="mono">Phone</span><input name="phone" type="tel" autocomplete="tel" required></label>
+        <label class="wide"><span class="mono">Car (make, model, year)</span><input name="car" placeholder="e.g. 2014 Ford Focus"></label>
+        <label class="wide"><span class="mono">What's it doing?</span><textarea name="issue" rows="4" placeholder="Grinding when I brake, since about a week ago"></textarea></label>
+        <fieldset class="wide days"><legend class="mono">Best day to drop it off</legend>
+          <label><input type="radio" name="day" value="mon" checked><span>Mon</span></label><label><input type="radio" name="day" value="tue"><span>Tue</span></label><label><input type="radio" name="day" value="wed"><span>Wed</span></label><label><input type="radio" name="day" value="thu"><span>Thu</span></label><label><input type="radio" name="day" value="fri"><span>Fri</span></label><label><input type="radio" name="day" value="sat"><span>Sat</span></label>
+        </fieldset>
+        <button class="btn wide" type="submit">Send booking request</button>
+        <p class="form-note wide" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <p class="stack" aria-label="Bring it in. We'll take a look. Straight answers.">
+    <span class="row"><span>Bring it in.</span></span>
+    <span class="row"><span>We'll take a look.</span><svg class="tyre" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="rim" cx="50" cy="50" r="27"/><path d="M50 26v48M26 50h48M33 33l34 34M67 33L33 67"/></svg></span>
+    <span class="row"><span>Straight answers.</span></span>
+  </p>
+  <div class="foot-bar mono">
+    <span>© Autobarn</span>
+    <span>Car model: “Old Rusty Car 2” by <a href="https://sketchfab.com/kryik1023">Renafox</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></span>
+    <a href="#top">Back to the top ↑</a>
+  </div>
+</footer>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

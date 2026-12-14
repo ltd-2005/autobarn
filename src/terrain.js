@@ -5,8 +5,8 @@
 export const ROAD_HALF = 1.9; // half width of the dirt road (m)
 
 // Road centre line as x = roadX(z). Curving so the car ends at a three-quarter angle.
-const STOP_Z = 0.6, STOP_X = 1.15;
-const C2 = -0.0092, C1 = -0.56 - 2 * C2 * STOP_Z;
+const STOP_Z = 2.6, STOP_X = 0.95;
+const C2 = -0.0085, C1 = -0.48 - 2 * C2 * STOP_Z;
 const C0 = STOP_X - C1 * STOP_Z - C2 * STOP_Z * STOP_Z;
 export const roadX = (z) => C0 + C1 * z + C2 * z * z;
 export const roadDX = (z) => C1 + 2 * C2 * z;
@@ -41,7 +41,10 @@ export function bumps(x, z) {
   b += 0.075 * Math.exp(-(((z + 9.5) / 0.45) ** 2)) * smooth(-1.6, 0.4, lat);     // rock under the left wheels
   b -= 0.06 * Math.exp(-(((z + 6.8) / 0.55) ** 2)) * smooth(0.6, -1.0, lat);       // washout on the right
   b += 0.05 * Math.exp(-(((z + 2.6) / 0.5) ** 2));                                 // crossing hump
-  b += 0.04 * Math.exp(-(((z - 1.0) / 0.35) ** 2)) * smooth(-0.5, 1.2, lat);      // small lump near the stop
+  b += 0.045 * Math.exp(-(((z - 0.4) / 0.35) ** 2)) * smooth(-0.5, 1.2, lat);     // small lump before the stop
+  b -= 0.04 * Math.exp(-(((z - 1.6) / 0.45) ** 2)) * smooth(0.4, -1.2, lat);      // pothole on the right
+  b += 0.06 * Math.exp(-(((z - 6.5) / 0.5) ** 2));                                 // speed-bump hump past the mark
+  b += 0.05 * Math.exp(-(((z - 10.5) / 0.4) ** 2)) * smooth(-1.2, 0.6, lat);
   // two-track ruts
   b -= 0.025 * (Math.exp(-(((Math.abs(lat) - 0.76) / 0.2) ** 2)));
   b += 0.01 * (noise(x * 3, z * 3) - 0.5);

@@ -15,7 +15,7 @@ export const CAR = {
 };
 
 // Arc-length table for the road centre line, sampled along z.
-const Z0 = -26, Z1 = 14, N = 2000;
+const Z0 = -26, Z1 = 34, N = 3000;
 const zs = new Float64Array(N + 1), ss = new Float64Array(N + 1);
 for (let i = 0, s = 0; i <= N; i++) {
   const z = Z0 + (Z1 - Z0) * (i / N);
@@ -53,6 +53,7 @@ export class Vehicle {
   reset() {
     this.s = S_START; this.v = V0; this.a = 0; this.t = 0;
     this.braking = false; this.brakeT = 0; this.stopped = false;
+    this.follow = false; this.sTarget = S_STOP;
     this.wheelSpin = 0; this.steer = 0;
     this.updateFrame();
     // start in static equilibrium on the ground under the wheels
@@ -86,18 +87,25 @@ export class Vehicle {
 
   step(dt) {
     this.t += dt;
-    // longitudinal plan
-    if (!this.braking && this.s >= S_STOP - BRAKE_PLAN.dist) { this.braking = true; this.brakeT = 0; }
     let a = 0;
-    if (this.braking && !this.stopped) {
-      a = -brakeDecel(this.brakeT, this.v); this.brakeT += dt;
-    } else if (!this.braking) {
-      // lugging up the climb: a touch of throttle squat that eases off over the crest
-      a = 0.9 * Math.max(0, Math.min(1, (-this.z - 3) / 10));
-    }
-    if (this.braking && !this.stopped) {
-      this.v = Math.max(0, this.v + a * dt);
-      if (this.v === 0) { this.stopped = true; a = 0; }
+    if (this.follow) {
+      // scroll-driven: a throttle/brake controller chases the target, so the body still
+      // squats, dives and rocks; reversing works the same way
+      const err = this.sTarget - this.s;
+      a = Math.max(-6.5, Math.min(3.8, 2.6 * err - 2.9 * this.v));
+      if (Math.abs(err) < 0.004 && Math.abs(this.v) < 0.05) { a = 0; this.v = 0; }
+      this.v += a * dt;
+      this.stopped = Math.abs(this.v) < 0.02 && Math.abs(err) < 0.01;
+    } else {
+      if (!this.braking && this.s >= S_STOP - BRAKE_PLAN.dist) { this.braking = true; this.brakeT = 0; }
+      if (this.braking && !this.stopped) {
+        a = -brakeDecel(this.brakeT, this.v); this.brakeT += dt;
+        this.v = Math.max(0, this.v + a * dt);
+        if (this.v === 0) { this.stopped = true; a = 0; }
+      } else if (!this.braking) {
+        // lugging up the climb: a touch of throttle squat that eases off over the crest
+        a = 0.9 * Math.max(0, Math.min(1, (-this.z - 3) / 10));
+      }
     }
     this.a = this.stopped ? 0 : a;
     const ds = this.v * dt;
@@ -143,7 +151,7 @@ export class Vehicle {
   }
 }
 
-export const PLAN = { V0, brake: BRAKE_PLAN, S_START, S_STOP };
+export const PLAN = { V0, brake: BRAKE_PLAN, S_START, S_STOP, DRIVE_OFF: 17 };
 
 // Final resting pose for the reduced-motion version: run the sim to rest, no rendering.
 export function restingVehicle() {
