@@ -118,14 +118,14 @@ function heroFrame() {
   const sk = `translate3d(${(view.px * 22).toFixed(1)}px,${(view.py * 12 + heroP * 40).toFixed(1)}px,0)`;
   if (sk !== view.lastSky) { sky.style.transform = sk; sun.style.transform = `translate3d(${(view.px * -30).toFixed(1)}px,${(view.py * -16).toFixed(1)}px,0)`; view.lastSky = sk; }
   hero3d?.setPointer?.(view.px, view.py);
-  // letters widen with scroll speed, and near the pointer
+  // letters thin out with scroll speed and grow heavier near the pointer (weight only: the mono font keeps every width)
   const speed = Math.min(1, Math.abs(view.vel) / 40);
   for (let i = 0; i < chars.length; i++) {
-    let s = 100 - speed * 16;
+    let s = 760 - speed * 460;
     const b = charBoxes[i];
-    if (b && ptr.cx > -999) { const d = Math.hypot(ptr.cx - b.x, ptr.cy - b.y); s += Math.max(0, 1 - d / 260) * 22; }
-    s = Math.round(s);
-    if (view.stretch[i] !== s) { chars[i].style.fontStretch = s + '%'; view.stretch[i] = s; }
+    if (b && ptr.cx > -999) { const d = Math.hypot(ptr.cx - b.x, ptr.cy - b.y); s += Math.max(0, 1 - d / 260) * 140; }
+    s = Math.round(Math.min(900, s) / 10) * 10;
+    if (view.stretch[i] !== s) { chars[i].style.fontWeight = s; view.stretch[i] = s; }
   }
   // dissolve: the last part of the pin turns the hero into shrinking halftone dots
   const d = Math.max(0, Math.min(1, (heroP - 0.62) / 0.38));
@@ -180,7 +180,7 @@ function setupScroll() {
     const track = document.querySelector('.pan-track'), prog = document.querySelector('.pan-progress');
     const dist = () => Math.max(0, track.scrollWidth - innerWidth);
     gsap.to(track, { x: () => -dist(), ease: 'none', scrollTrigger: { trigger: '.pan', start: 'top top', end: () => '+=' + dist(), pin: true, scrub: 0.7, anticipatePin: 1, invalidateOnRefresh: true, onUpdate: (st) => prog.style.setProperty('--p', st.progress.toFixed(3)) } });
-    gsap.utils.toArray('.steps .big').forEach((b, i) => gsap.fromTo(b, { fontStretch: '62%' }, { fontStretch: '125%', ease: 'none', scrollTrigger: { trigger: '.pan', start: () => `top+=${(i + 0.2) * dist() / 4} top`, end: () => `top+=${(i + 1.2) * dist() / 4} top`, scrub: 0.6, invalidateOnRefresh: true } }));
+    gsap.utils.toArray('.steps .big').forEach((b, i) => gsap.fromTo(b, { fontWeight: 100 }, { fontWeight: 900, ease: 'none', scrollTrigger: { trigger: '.pan', start: () => `top+=${(i + 0.2) * dist() / 4} top`, end: () => `top+=${(i + 1.2) * dist() / 4} top`, scrub: 0.6, invalidateOnRefresh: true } }));
   });
   mm.add('(max-width: 1023px)', () => {
     gsap.utils.toArray('.steps li').forEach((li) => gsap.from(li, { y: 80, rotation: 2.5, opacity: 0, duration: 1, ease: 'expo.out', scrollTrigger: { trigger: li, start: 'top 90%' } }));
@@ -203,7 +203,7 @@ function setupScroll() {
   // restoration: the dark band opens like an iris, the rust letters climb out of the ground
   const resto = document.querySelector('.resto');
   gsap.fromTo(resto.querySelector('.iris'), { scale: 0.03 }, { scale: 1, ease: 'power1.in', scrollTrigger: { trigger: resto, start: 'top bottom', end: 'top 10%', scrub: 0.5 } });
-  gsap.fromTo(rustChars, { yPercent: 70, fontStretch: '62%' }, { yPercent: 0, fontStretch: '125%', ease: 'expo.out', duration: 1.4, stagger: 0.07, scrollTrigger: { trigger: '.giant', start: 'top 75%' } });
+  gsap.fromTo(rustChars, { yPercent: 70, fontWeight: 200 }, { yPercent: 0, fontWeight: 900, ease: 'expo.out', duration: 1.4, stagger: 0.07, scrollTrigger: { trigger: '.giant', start: 'top 75%' } });
   once('.ba', 'top 70%', () => { const o = { v: 50 }; gsap.timeline().to(o, { v: 12, duration: 0.9, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }).to(o, { v: 88, duration: 1.3, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }).to(o, { v: 50, duration: 0.9, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }); });
   gsap.from('.resto-list li', { y: 40, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.resto-list', start: 'top 88%' } });
 
@@ -225,10 +225,10 @@ function setupScroll() {
   gsap.from('.contact div', { x: -50, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.contact', start: 'top 88%' } });
   gsap.from('.days label', { y: 24, opacity: 0, duration: 0.7, ease: 'back.out(2)', stagger: 0.05, scrollTrigger: { trigger: '.days', start: 'top 92%' } });
 
-  // footer lettering stretches with scroll speed
+  // footer lettering thins out with scroll speed
   const rowsF = gsap.utils.toArray('.stack .row > span:first-child');
   let lastF = 0;
-  gsap.ticker.add(() => { const s = Math.round(100 - Math.min(1, Math.abs(view.vel) / 40) * 18); if (s !== lastF) { lastF = s; rowsF.forEach((r) => (r.style.fontStretch = s + '%')); } });
+  gsap.ticker.add(() => { const s = Math.round((800 - Math.min(1, Math.abs(view.vel) / 40) * 500) / 10) * 10; if (s !== lastF) { lastF = s; rowsF.forEach((r) => (r.style.fontWeight = s)); } });
 
   addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
 }
