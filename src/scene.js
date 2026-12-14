@@ -16,7 +16,8 @@ function terrainGeometry() {
   const warp = (u, span, k) => Math.sign(u) * span * (Math.exp(k * Math.abs(u)) - 1) / (Math.exp(k) - 1);
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length);
   const dirt = new THREE.Color('#9c7a57'), dirtDark = new THREE.Color('#6f5239'), rut = new THREE.Color('#5a4230');
-  const grass = new THREE.Color('#a39a55'), grassDry = new THREE.Color('#c4a86b'), grassDeep = new THREE.Color('#6f7a3c');
+  const grass = new THREE.Color('#5e8a36'), grassDry = new THREE.Color('#86a84a'), grassDeep = new THREE.Color('#3c6a2a');
+  const hedge = new THREE.Color('#2c4a20');
   const c = new THREE.Color();
   let p = 0;
   for (let j = 0; j <= nz; j++) {
@@ -33,14 +34,14 @@ function terrainGeometry() {
       // fields
       c.copy(grass).lerp(grassDry, n1 * 0.9).lerp(grassDeep, Math.max(0, n3 - 0.45) * 1.4);
       c.multiplyScalar(0.88 + n2 * 0.22);
-      // past the valley: a patchwork of hay, pasture and ploughed strips, hedged by darker lines
+      // past the valley: a patchwork of green pastures in different shades, hedged by darker lines
       if (z < -30) {
         const fx = x / 34 + noise(x * 0.01, z * 0.01) * 1.6, fz = z / 22 + noise(x * 0.012 + 5, z * 0.012) * 1.2;
         const cell = noise(Math.floor(fx) * 1.7, Math.floor(fz) * 2.3), edge = Math.min(fx - Math.floor(fx), Math.ceil(fx) - fx, fz - Math.floor(fz), Math.ceil(fz) - fz);
-        const fieldCol = cell < 0.33 ? grassDeep : cell < 0.62 ? grassDry : cell < 0.8 ? grass : dirtDark;
+        const fieldCol = cell < 0.33 ? grassDeep : cell < 0.62 ? grassDry : cell < 0.8 ? grass : hedge;
         const w = THREE.MathUtils.smoothstep(-z, 30, 60) * 0.75;
         c.lerp(fieldCol, w);
-        if (edge < 0.035) c.lerp(new THREE.Color('#47522a'), w * 0.9);
+        if (edge < 0.035) c.lerp(hedge, w * 0.9);
       }
       // road
       const roadMix = 1 - THREE.MathUtils.smoothstep(d, ROAD_HALF - 0.3, ROAD_HALF + 0.9);
@@ -161,7 +162,7 @@ function scatter(scene, density = 1) {
     const a = (k / 5) * Math.PI + rnd() * 0.4, w = 0.035, h = 0.32 + rnd() * 0.25, lean = (rnd() - 0.5) * 0.18;
     const cx = Math.cos(a) * w, cz = Math.sin(a) * w;
     bp.push(-cx, 0, -cz, cx, 0, cz, lean * Math.cos(a + 1.5), h, lean * Math.sin(a + 1.5));
-    bc.push(0.55, 0.5, 0.28, 0.55, 0.5, 0.28, 0.93, 0.82, 0.55);
+    bc.push(0.36, 0.5, 0.2, 0.36, 0.5, 0.2, 0.7, 0.86, 0.45);
   }
   blade.setAttribute('position', new THREE.Float32BufferAttribute(bp, 3));
   blade.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
@@ -181,7 +182,7 @@ function scatter(scene, density = 1) {
     q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * Math.PI * 2);
     const s = 0.45 + rnd() * 0.75; sc.set(s, s * (0.7 + rnd() * 0.6), s);
     tufts.setMatrixAt(n, m.compose(ps, q, sc));
-    tufts.setColorAt(n, tint.setHSL(0.11 + rnd() * 0.05, 0.35 + rnd() * 0.2, 0.55 + rnd() * 0.2));
+    tufts.setColorAt(n, tint.setHSL(0.23 + rnd() * 0.06, 0.4 + rnd() * 0.2, 0.42 + rnd() * 0.16));
     n++;
   }
   tufts.count = n; tufts.receiveShadow = true; tufts.frustumCulled = false;
@@ -318,7 +319,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(HAZE, 40, 300);
+  scene.fog = new THREE.Fog(new THREE.Color('#9fb89a'), 70, 420); // green-grey air, so far pasture stays green
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environmentIntensity = 0.55;
@@ -332,7 +333,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 14, bottom: -10, near: 1, far: 50 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
   scene.add(sun, sun.target);
-  scene.add(new THREE.HemisphereLight('#cfe3f0', '#7d6a4c', 1.0));
+  scene.add(new THREE.HemisphereLight('#cfe3f0', '#56693a', 1.0));
 
   const ground = new THREE.Mesh(terrainGeometry(), new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: 0.97, metalness: 0, map: grainTexture(),

@@ -115,11 +115,11 @@ export function mountains(scene, { lowPower = false, colors = {} } = {}) {
   const R = (n) => Math.round(n * q);
   // far to near, so the nearer ranges draw over the farther ones
   range(scene, { D: 2600, width: 7600, depth: 1500, peak: 4.8, scale: 900, seed: 3, nx: R(420), nz: R(54),
-    colors: ['#5d7282', '#9fb2c0', '#4a5f70', '#c9d3da'], air: 0.42, mist: 0.4, normalMap: canopy });
+    colors: ['#4d6b58', '#6f8c6e', '#3c5747', '#4d6b58'], air: 0.42, mist: 0.4, normalMap: canopy });
   range(scene, { D: 1250, width: 3800, depth: 760, peak: 3.0, scale: 430, seed: 9, nx: R(460), nz: R(70),
-    colors: ['#3f5a55', '#7f9a8c', '#2f4644', '#b9b9a6'], air: 0.24, mist: 0.45, normalMap: canopy });
+    colors: ['#36583a', '#5f8250', '#263f29', '#36583a'], air: 0.24, mist: 0.45, normalMap: canopy });
   range(scene, { D: 520, width: 1700, depth: 340, peak: 2.0, scale: 190, seed: 17, nx: R(520), nz: R(84),
-    colors: ['#34492f', '#5f6f3c', '#22331d', '#8f8a6c'], air: 0.1, mist: 0.5, normalMap: canopy, autumn: 0.45 });
+    colors: ['#2f5226', '#58803a', '#1f3a19', '#2f5226'], air: 0.1, mist: 0.5, normalMap: canopy });
   // the shader needs the drawing-buffer height to find where each pixel sits on the sky
   return { setHeight(h) { sky.uH.value = h; } };
 }
@@ -161,15 +161,16 @@ function crownGeometry(seed) {
 export function trees(scene, { lowPower = false } = {}) {
   const rnd = mulberry(5), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color();
   // spruce lines along the fields' far edges, thinning out into the haze
-  const spruce = new THREE.InstancedMesh(spruceGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), lowPower ? 700 : 1500);
+  const spruce = new THREE.InstancedMesh(spruceGeometry(), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 1, flatShading: true }), lowPower ? 1500 : 3400);
   let n = 0;
-  const bands = [[-62, 90, 0.9], [-88, 130, 1], [-120, 170, 1], [-160, 220, 0.9]];
+  const bands = [[-44, 70, 0.7], [-62, 100, 1], [-88, 140, 1], [-120, 180, 1], [-160, 230, 1], [-205, 280, 1]];
   for (const [zc, half, dens] of bands) {
     const count = Math.round(spruce.count / bands.length);
     for (let t = 0; t < count * 3 && n < spruce.count; t++) {
-      const x = (rnd() - 0.5) * 2 * half, z = zc + (noise(x * 0.05, zc) - 0.5) * 14 + (rnd() - 0.5) * 6;
+      const x = (rnd() - 0.5) * 2 * half, z = zc + (noise(x * 0.05, zc) - 0.5) * 16 + (rnd() - 0.5) * 14;
+      if (Math.hypot(x + 46, z + 118) < 16) continue; // the barn yard stays open
       if (Math.abs(roadDist(x, z)) < ROAD_HALF + 6) continue;
-      if (noise(x * 0.04 + zc, 3) < 0.38 || rnd() > dens) continue; // gaps between the stands
+      if (noise(x * 0.04 + zc, 3) < 0.22 || rnd() > dens) continue; // a few clearings between the stands
       const h = 4 + rnd() * 5 + (-zc - 60) * 0.03;
       p.set(x, height(x, z) - 0.3, z); q.setFromAxisAngle(up, rnd() * 6.28); s.set(h * 0.32 * (0.8 + rnd() * 0.4), h * 0.3, h * 0.32 * (0.8 + rnd() * 0.4));
       spruce.setMatrixAt(n, m.compose(p, q, s));
@@ -181,22 +182,29 @@ export function trees(scene, { lowPower = false } = {}) {
   spruce.instanceMatrix.needsUpdate = true;
   scene.add(spruce);
 
-  // deciduous trees nearer the road: trunk plus 4-7 lumpy crowns, some turning for autumn
+  // deciduous trees nearer the road: trunk plus 4-7 lumpy crowns, all in full summer green
   const crowns = [crownGeometry(1), crownGeometry(7)];
   const cmat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, flatShading: true });
-  const blobs = crowns.map((g) => new THREE.InstancedMesh(g, cmat, 260));
+  const CAP = lowPower ? 420 : 760;
+  const blobs = crowns.map((g) => new THREE.InstancedMesh(g, cmat, CAP));
   const trunkGeo = new THREE.CylinderGeometry(0.1, 0.2, 1, 6); trunkGeo.translate(0, 0.5, 0);
-  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: '#4d3c2f', roughness: 1 }), 60);
+  const trunks = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: '#4d3c2f', roughness: 1 }), 220);
   const bn = [0, 0]; let tn = 0;
   const spots = [[-26, -40], [-31, -46], [-19, -52], [24, -42], [30, -48], [40, -38], [-44, -38], [16, -56], [48, -46], [-52, -50], [-8, -64], [56, -58], [-64, -56], [6, -70]];
-  const autumn = ['#9c4522', '#b37a26', '#7a301b', '#56632c', '#4a5a26', '#66702e'];
+  // more stands across the slopes, so no hillside is left bare
+  for (let t = 0; t < 400 && spots.length < (lowPower ? 90 : 170); t++) {
+    const x = (rnd() - 0.5) * 220, z = -32 - rnd() * 90;
+    if (Math.abs(roadDist(x, z)) < ROAD_HALF + 7 || Math.hypot(x + 46, z + 118) < 18) continue;
+    spots.push([x, z]);
+  }
+  const autumn = ['#3f6a2a', '#4f7d2e', '#2f5a24', '#5a8a34', '#46702a', '#38612a'];
   for (const [x, z] of spots) {
     const sc = 1.5 + rnd() * 1.1, y = height(x, z), lean = (rnd() - 0.5) * 0.12;
     trunks.setMatrixAt(tn++, m.compose(p.set(x, y - 0.2, z), q.setFromEuler(new THREE.Euler(lean, 0, lean)), s.set(sc * 0.55, sc * 1.6, sc * 0.55)));
     const leafCol = autumn[(rnd() * autumn.length) | 0], parts = 4 + ((rnd() * 4) | 0);
     for (let k = 0; k < parts; k++) {
       const a = rnd() * 6.28, r = sc * (0.2 + rnd() * 0.45), w = k % 2;
-      if (bn[w] >= 260) continue;
+      if (bn[w] >= CAP) continue;
       p.set(x + Math.cos(a) * r, y + sc * (1.55 + rnd() * 0.75), z + Math.sin(a) * r);
       q.setFromEuler(new THREE.Euler(rnd() * 0.5, rnd() * 6.28, rnd() * 0.5));
       const cs = sc * (0.55 + rnd() * 0.35); s.set(cs, cs * (0.8 + rnd() * 0.3), cs);
@@ -255,9 +263,9 @@ export function flowers(scene, { density = 1 } = {}) {
   scene.add(stems, heads);
 }
 
-// Real plant models on the verges (ferns, dry bushes, grass clumps and small flowers, from
+// Real plant models on the verges (ferns, grass clumps and small flowers, from
 // models/foliage.glb, see scripts/pack-foliage.mjs). Each kind is instanced; a tint per instance
-// pulls the colours toward the late-summer field. A shared uniform sways the tops a little while
+// pulls the colours toward the green summer field. A shared uniform sways the tops a little while
 // the scene is rendering anyway (the car moving, the pointer moving); nothing renders just for it.
 export function foliage(scene, gltf, { lowPower = false } = {}) {
   const rnd = mulberry(53), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), tint = new THREE.Color();
@@ -269,8 +277,6 @@ export function foliage(scene, gltf, { lowPower = false } = {}) {
     fern_b: { h: [0.4, 0.7], n: 60, hue: [-0.01, 0.02], shadow: true },
     fern_c: { h: [0.35, 0.55], n: 40, hue: [0, 0.03] },
     fern_d: { h: [0.3, 0.5], n: 18, hue: [0, 0.03] },
-    dead_bush_1: { h: [0.55, 1.05], n: 26, shadow: true },
-    dead_bush_2: { h: [0.5, 0.95], n: 26, shadow: true },
     grass_1: { h: [0.3, 0.5], n: 70, golden: true },
     grass_2: { h: [0.35, 0.7], n: 140, golden: true },
     grass_3: { h: [0.35, 0.7], n: 140, golden: true },
@@ -315,8 +321,9 @@ export function foliage(scene, gltf, { lowPower = false } = {}) {
       const im = new THREE.InstancedMesh(src.geometry, mat, mats.length);
       mats.forEach((mm, i) => {
         im.setMatrixAt(i, mm);
-        if (k.golden) im.setColorAt(i, tint.setHSL(0.12 + rnd() * 0.04, 0.45 + rnd() * 0.25, 0.72 + rnd() * 0.18));
-        else im.setColorAt(i, tint.setHSL(0.15 + (k.hue ? k.hue[0] + rnd() * (k.hue[1] - k.hue[0]) : 0), 0.15, 0.85 + rnd() * 0.15).lerp(new THREE.Color(1, 1, 1), 0.6));
+        if (k.golden) im.setColorAt(i, tint.setHSL(0.26 + rnd() * 0.05, 0.6 + rnd() * 0.2, 0.56 + rnd() * 0.12));
+        else if (k.hue) im.setColorAt(i, tint.setHSL(0.27 + k.hue[0] + rnd() * (k.hue[1] - k.hue[0]), 0.55, 0.62 + rnd() * 0.12)); // ferns pulled to a fresh green
+        else im.setColorAt(i, tint.setRGB(1, 1, 1));
       });
       im.castShadow = !!k.shadow && !lowPower; im.receiveShadow = true; im.frustumCulled = false;
       scene.add(im); out.push(im);
