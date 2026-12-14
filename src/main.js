@@ -10,6 +10,7 @@ import { grain, mottle, plate } from './texture.js';
 import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
 import { startWorld } from './world.js';
+import { setupSound } from './sound.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -56,6 +57,9 @@ document.body.append(grainEl); document.body.prepend(mottleEl);
 grain().then((u) => root.style.setProperty('--grain', `url(${u})`));
 plate().then((u) => root.style.setProperty('--plate', `url(${u})`));
 (window.requestIdleCallback || ((f) => setTimeout(f, 120)))(() => mottle().then((u) => root.style.setProperty('--mottle', `url(${u})`)), { timeout: 900 });
+
+// ---- sound: nothing plays until the first click, tap or key press ---------------------------
+const sound = setupSound({ toggle: document.querySelector('.snd') });
 
 // ---- moving strips: clones must exist before the photo frames are set up ----------------------
 const tapes = setupTapes([...document.querySelectorAll('.tape')]);
@@ -174,8 +178,11 @@ function setupScroll() {
   // hero: while pinned, the car pulls off its mark and drives past the camera
   ScrollTrigger.create({
     trigger: pin, start: 'top top', end: 'bottom bottom',
-    onUpdate: (st) => { heroP = st.progress; hero3d?.setScroll(heroP); bar.classList.toggle('solid', heroP > 0.8); },
+    onUpdate: (st) => { heroP = st.progress; hero3d?.setScroll(heroP); sound.engine(heroP); bar.classList.toggle('solid', heroP > 0.8); },
   });
+  // each section has its own shop sound as you arrive, going down or coming back up
+  [['#services', 'services'], ['#process', 'process'], ['#shop', 'shop'], ['#restoration', 'restoration'], ['#reviews', 'reviews'], ['#book', 'book'], ['.foot', 'foot']].forEach(([sel, name]) =>
+    ScrollTrigger.create({ trigger: sel, start: 'top 62%', end: 'bottom 38%', onEnter: () => sound.section(name), onEnterBack: () => sound.section(name) }));
   // the trip meter counts the drive down the page, 1.20 miles top to bottom
   ScrollTrigger.create({ start: 0, end: 'max', onUpdate: (st) => trip(st.progress * 120) });
 
