@@ -2,7 +2,7 @@
 import { chromium } from 'playwright';
 const [w, h, prefix, steps = 12, url = 'http://localhost:5173/'] = process.argv.slice(2);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage({ viewport: { width: +w, height: +h } });
+const page = await browser.newPage({ viewport: { width: +w, height: +h }, colorScheme: process.env.SCHEME || 'light', isMobile: +w < 600, hasTouch: +w < 600 });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 page.on('console', (m) => m.type() === 'error' && console.log('console', m.text()));
 await page.goto(url + '?debug');

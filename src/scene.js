@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { height, roadDist, roadX, noise, ROAD_HALF } from './terrain.js';
 import { Vehicle, CAR, restingVehicle, PLAN } from './vehicle.js';
@@ -172,7 +173,7 @@ function horizon(scene) {
 }
 
 // Grass blades and stones scattered along the verges for scale and parallax.
-function scatter(scene) {
+function scatter(scene, density = 1) {
   const rnd = mulberry(7);
   // grass tufts: three crossed blades, instanced
   const blade = new THREE.BufferGeometry();
@@ -187,7 +188,7 @@ function scatter(scene) {
   blade.setAttribute('color', new THREE.Float32BufferAttribute(bc, 3));
   blade.computeVertexNormals();
   const gmat = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 });
-  const N = 7500, tufts = new THREE.InstancedMesh(blade, gmat, N);
+  const N = Math.round(7500 * density), tufts = new THREE.InstancedMesh(blade, gmat, N);
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3();
   const tint = new THREE.Color();
   let n = 0;
@@ -210,7 +211,7 @@ function scatter(scene) {
   // stones
   const stone = new THREE.DodecahedronGeometry(1, 0);
   const smat = new THREE.MeshStandardMaterial({ color: '#8d8173', roughness: 0.95, flatShading: true });
-  const S = 1100, stones = new THREE.InstancedMesh(stone, smat, S);
+  const S = Math.round(1100 * density), stones = new THREE.InstancedMesh(stone, smat, S);
   let k = 0;
   for (let tries = 0; k < S && tries < 9000; tries++) {
     const z = -26 + rnd() * 40, lat = (rnd() - 0.5) * 2 * (ROAD_HALF + 1.6), x = roadX(z) + lat;
@@ -307,9 +308,10 @@ class ContactShadow {
   }
 }
 
-// Loads a .glb, or a .json wrapper {"glb": base64} for hosts that won't serve binary model files.
-async function loadModel(url, onProgress) {
-  const loader = new GLTFLoader();
+// Loads a .glb (meshopt-packed), or a .json wrapper {"glb": base64} for hosts that won't serve binary model files.
+// A dropped download is retried twice (after 1.5 s and 4 s) before the caller falls back to the poster.
+async function loadOnce(url, onProgress) {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   if (!url.endsWith('.json')) return loader.loadAsync(url, (e) => e.total && onProgress?.(e.loaded / e.total));
   const res = await fetch(url);
   if (!res.ok) throw new Error('model ' + res.status);
@@ -320,10 +322,17 @@ async function loadModel(url, onProgress) {
   const bytes = Uint8Array.from(atob(glb), (c) => c.charCodeAt(0));
   return loader.parseAsync(bytes.buffer, '');
 }
+async function loadModel(url, onProgress) {
+  for (const wait of [0, 1500, 4000]) {
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    try { return await loadOnce(url, onProgress); } catch (e) { if (wait === 4000) throw e; }
+  }
+}
 
-export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false }) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, alpha: true, powerPreference: 'high-performance' });
+  // DPR capped: 1.5 on touch screens, 1.25 on low-power devices, 2 elsewhere
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -340,7 +349,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
   // late-afternoon sun from the back left: warm key, cool sky fill
   const sun = new THREE.DirectionalLight('#ffe2b8', 3.1);
   sun.position.set(-9, 11, -7); sun.target.position.set(1, 0, -2);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  sun.castShadow = true; sun.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
   Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 14, bottom: -10, near: 1, far: 50 });
   sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03; sun.shadow.radius = 4;
   scene.add(sun, sun.target);
@@ -356,7 +365,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
   };
   ground.receiveShadow = true;
   scene.add(ground);
-  scatter(scene);
+  scatter(scene, lowPower ? 0.55 : 1);
   fence(scene);
   horizon(scene);
   const dust = new Dust(scene);
@@ -397,12 +406,19 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
     camera.aspect = aspect;
     const cam = cameraFor(aspect);
     camera.fov = cam.fov;
-    camera.position.set(...cam.position);
-    camera.lookAt(...cam.target);
+    base.pos.set(...cam.position); base.target.set(...cam.target);
+    aimCamera();
     camera.updateProjectionMatrix();
   }
+  // cursor parallax: the camera drifts a few centimetres with the pointer, the target stays put
+  function aimCamera() {
+    camera.position.set(base.pos.x + look.x * 0.32, base.pos.y - look.y * 0.14, base.pos.z);
+    camera.lookAt(base.target);
+  }
 
-  let running = false, acc = 0, last = 0, raf = 0, visible = true, done = reducedMotion;
+  const base = { pos: new THREE.Vector3(), target: new THREE.Vector3() };
+  const look = { x: 0, y: 0, tx: 0, ty: 0 };
+  let simOn = false, running = false, acc = 0, last = 0, raf = 0, visible = true, done = reducedMotion;
   pose();
   frameCamera();
   renderer.render(scene, camera);
@@ -412,6 +428,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
     const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
     acc += dt;
     let emitted = 0;
+    if (!simOn) acc = 0;
     while (acc >= STEP) {
       vehicle.step(STEP); acc -= STEP;
       // dust from the rear wheels, more when braking
@@ -427,8 +444,12 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
     }
     pose();
     const dustAlive = dust.update(dt);
+    const k = 1 - Math.pow(0.9, dt * 60);
+    look.x += (look.tx - look.x) * k; look.y += (look.ty - look.y) * k;
+    const camMoving = Math.abs(look.tx - look.x) + Math.abs(look.ty - look.y) > 0.002;
+    aimCamera();
     renderer.render(scene, camera);
-    if (vehicle.settled && !dustAlive) { running = false; done = true; api.onSettled?.(); return; }
+    if ((vehicle.settled || !simOn) && !dustAlive && !camMoving) { running = false; if (!done) { done = true; api.onSettled?.(); } return; }
     if (visible) raf = requestAnimationFrame(tick);
   }
 
@@ -441,16 +462,21 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl }
       const e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
       const t = PLAN.S_STOP + e * PLAN.DRIVE_OFF;
       if (Math.abs(t - vehicle.sTarget) < 1e-4) return;
-      vehicle.sTarget = t; vehicle.settled = false;
+      vehicle.sTarget = t; vehicle.settled = false; simOn = true;
       running = true; done = false;
       if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(tick); }
     },
     play() {
       if (reducedMotion) return;
-      vehicle.reset(); done = false; running = true; acc = 0; last = performance.now();
+      vehicle.reset(); simOn = true; done = false; running = true; acc = 0; last = performance.now();
       if (!raf) raf = requestAnimationFrame(tick);
     },
     resize() { frameCamera(); renderer.render(scene, camera); },
+    setPointer(x, y) {
+      if (reducedMotion || (Math.abs(x - look.tx) < 0.004 && Math.abs(y - look.ty) < 0.004)) return;
+      look.tx = x; look.ty = y; running = true;
+      if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    },
     setVisible(v) {
       visible = v;
       if (v && running && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
