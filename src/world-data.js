@@ -20,7 +20,7 @@ function withNormals(pos, idx) {
 
 // ---- terrain: near-uniform grid that is dense around the road and coarse far away ----------
 export function terrainData() {
-  const nx = 220, nz = 260;
+  const nx = 160, nz = 200; // warped, so the road keeps its density while the far fields go coarse
   const warp = (u, span, k) => Math.sign(u) * span * (Math.exp(k * Math.abs(u)) - 1) / (Math.exp(k) - 1);
   const pos = new Float32Array((nx + 1) * (nz + 1) * 3), col = new Float32Array(pos.length);
   const dirt = new Color('#9c7a57'), dirtDark = new Color('#6f5239'), rut = new Color('#5a4230');
@@ -213,18 +213,21 @@ function forestData(R, { count, size, seed, spruceShare, greens, xSpan }) {
 // ---- the far landscape: three ranges of forested mountains, far to near ----
 export function mountainData({ lowPower = false } = {}) {
   const q = lowPower ? 0.6 : 1, R = (n) => Math.round(n * q);
-  const far = rangeData({ D: 2600, width: 7600, depth: 1500, peak: 4.8, scale: 900, seed: 3, nx: R(420), nz: R(54),
+  // grids are about a third of what they were: the canopy normal map and the trees carry the detail,
+  // the mesh only has to hold the ridgelines
+  const far = rangeData({ D: 2600, width: 7600, depth: 1500, peak: 4.8, scale: 900, seed: 3, nx: R(230), nz: R(30),
     colors: ['#4d6b58', '#6f8c6e', '#3c5747', '#4d6b58'], air: 0.42, mist: 0.4 });
-  const mid = rangeData({ D: 1250, width: 3800, depth: 760, peak: 3.0, scale: 430, seed: 9, nx: R(460), nz: R(70),
+  const mid = rangeData({ D: 1250, width: 3800, depth: 760, peak: 3.0, scale: 430, seed: 9, nx: R(250), nz: R(38),
     colors: ['#36583a', '#5f8250', '#263f29', '#36583a'], air: 0.24, mist: 0.45 });
-  const near = rangeData({ D: 520, width: 1700, depth: 340, peak: 2.0, scale: 190, seed: 17, nx: R(520), nz: R(84),
+  const near = rangeData({ D: 520, width: 1700, depth: 340, peak: 2.0, scale: 190, seed: 17, nx: R(290), nz: R(46),
     colors: ['#2f5226', '#58803a', '#1f3a19', '#2f5226'], air: 0.1, mist: 0.5 });
-  // every range is forested to the ridgelines: dark spruce with lighter round crowns between
+  // every range is forested to the ridgelines: dark spruce with lighter round crowns between.
+  // Fewer, slightly larger trees (and 8-9 triangle models in landscape.js) keep the same cover.
   const spruce = ['#24401f', '#2c4a24', '#1f3a1c', '#33522a'], crown = ['#2f5524', '#3a6228', '#436c2c', '#355b26'];
   const forests = [
-    forestData(far, { count: R(14000), size: 15, seed: 41, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.56 }),
-    forestData(mid, { count: R(17000), size: 6.8, seed: 42, spruceShare: 0.62, greens: [spruce, crown], xSpan: 0.56 }),
-    forestData(near, { count: R(22000), size: 3.3, seed: 43, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.5 }),
+    forestData(far, { count: R(9000), size: 18, seed: 41, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.56 }),
+    forestData(mid, { count: R(11000), size: 8.2, seed: 42, spruceShare: 0.62, greens: [spruce, crown], xSpan: 0.56 }),
+    forestData(near, { count: R(14500), size: 3.9, seed: 43, spruceShare: 0.6, greens: [spruce, crown], xSpan: 0.5 }),
   ];
   const strip = ({ pos, col, air, idx, normal, D }) => ({ pos, col, air, idx, normal, D });
   return { ranges: [far, mid, near].map(strip), forests };

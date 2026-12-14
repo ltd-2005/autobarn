@@ -119,7 +119,7 @@ function scatter(scene, density = 1) {
   scene.add(tufts);
 
   // stones
-  const stone = new THREE.DodecahedronGeometry(1, 0);
+  const stone = new THREE.IcosahedronGeometry(1, 0); // 20 faces, still reads as a chipped stone
   const smat = new THREE.MeshStandardMaterial({ color: '#8d8173', roughness: 0.95, flatShading: true });
   const S = Math.round(1100 * density), stones = new THREE.InstancedMesh(stone, smat, S);
   let k = 0;
@@ -417,6 +417,27 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
       const n = Math.round(t / STEP);
       for (let i = 0; i < n; i++) vehicle.step(STEP);
       pose(); renderer.render(scene, camera);
+    },
+    // for QA: triangles per drawn object and the time a full frame takes (scripts/polys.mjs)
+    stats() {
+      const rows = [];
+      scene.traverseVisible((o) => {
+        if (!(o.isMesh || o.isLine || o.isPoints) || !o.geometry) return;
+        const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count;
+        const tris = o.isMesh ? n / 3 : 0, inst = o.isInstancedMesh ? o.count : 1;
+        rows.push({ name: o.name || o.parent?.name || o.type, tris, inst, total: tris * inst });
+      });
+      renderer.info.reset(); renderer.info.autoReset = false; renderer.render(scene, camera);
+      const info = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      renderer.info.autoReset = true;
+      return { rows, info };
+    },
+    bench(n = 30) {
+      const gl = renderer.getContext(), px = new Uint8Array(4);
+      renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const t0 = performance.now();
+      for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+      return (performance.now() - t0) / n;
     },
     get done() { return done; },
     onSettled: null,
