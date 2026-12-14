@@ -60,6 +60,17 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 - The car model is packed with meshopt (`scripts/pack-car.mjs`).
 - QA: `scripts/trace.mjs` (main-thread time by type and the hottest functions, during load or a wheel scroll, CPU slowed 4x), `scripts/jank.mjs` (slow frames per section), `scripts/perf.mjs` (frame times while scrolling with the CPU slowed 4x), `scripts/check-modes.mjs` (overflow at phone widths, reduced motion, console errors), `scripts/page-shots.mjs` (screenshots). They use Playwright; set `CHROME_PATH` if its own browser is not installed.
 
+## Sound
+
+`src/sound.js` makes every sound with Web Audio, so there are no audio files to download. Browsers block sound until the visitor first clicks, taps or presses a key, so nothing plays before that. After that you hear:
+
+- a ratchet tick when the mouse moves over a button or link, and a softer one over cards and photos;
+- a wrench clunk on every click, and a whoosh on menu jumps;
+- an engine that follows the car in the hero;
+- one shop sound as each section arrives: an air wrench, a service bell, a door bell, panel beating, a horn, the ignition and the roller door.
+
+The switch in the top bar mutes everything and the choice is remembered. Visitors who ask for reduced motion start muted. Add `?debug` to the address to log which sounds play in `window.__snd`.
+
 ## Car model
 
 `public/models/car.glb` is made from the supplied `old_rusty_car_2.glb`:
