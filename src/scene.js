@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { height, roadDist, roadX, noise, ROAD_HALF } from './terrain.js';
 import { Vehicle, CAR, restingVehicle, PLAN } from './vehicle.js';
 import { cameraFor } from './framing.js';
-import { mountains, trees, flowers } from './landscape.js';
+import { mountains, trees, flowers, foliage } from './landscape.js';
 
 const HAZE = new THREE.Color('#e9d8bf'); // must match --haze in CSS (horizon colour)
 const STEP = 1 / 240;
@@ -361,6 +361,10 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; if (o.material.map) o.material.map.anisotropy = 8; } });
   const rig = new THREE.Group(); rig.add(car); scene.add(rig);
 
+  // plant models load after the car, so they never hold up the first frame
+  let plants = null;
+  const foliageUrl = modelUrl.endsWith('.json') ? null : new URL('foliage.glb', modelUrl).href;
+
   const vehicle = reducedMotion ? restingVehicle() : new Vehicle();
   const tmp = new THREE.Vector3(), inv = new THREE.Matrix4();
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -427,6 +431,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
     }
     pose();
     const dustAlive = dust.update(dt);
+    plants?.update(now / 1000);
     const k = 1 - Math.pow(0.9, dt * 60);
     look.x += (look.tx - look.x) * k; look.y += (look.ty - look.y) * k;
     const camMoving = Math.abs(look.tx - look.x) + Math.abs(look.ty - look.y) > 0.002;
@@ -474,5 +479,6 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
     get done() { return done; },
     onSettled: null,
   };
+  if (foliageUrl) loadOnce(foliageUrl).then((g) => { plants = foliage(scene, g, { lowPower }); if (!running) renderer.render(scene, camera); }, (e) => console.warn('foliage skipped', e));
   return api;
 }

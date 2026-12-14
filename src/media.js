@@ -99,13 +99,13 @@ export function setupFrames({ heroReady }) {
     if (!info) continue;
     const media = document.createElement('div'); media.className = 'media';
     f.prepend(media);
-    f.setAttribute('role', 'img'); f.setAttribute('aria-label', info.alt);
+    if (info.alt) { f.setAttribute('role', 'img'); f.setAttribute('aria-label', info.alt); } else f.setAttribute('aria-hidden', 'true');
     if (manifest[slot]) { media.append(buildPicture(f, slot)); f.removeAttribute('role'); f.removeAttribute('aria-label'); real.push(f); }
     else {
       const n = document.createElement('span'); n.className = 'ph-n'; n.textContent = NUMBERS[slot].n; n.title = NUMBERS[slot].file; f.append(n);
       fake.push(f);
     }
-    if (!reducedMotion && !f.closest('.follow, .ba')) f.classList.add('screen');
+    if (!reducedMotion && !f.closest('.follow, .ba, .foot-photo') && !f.classList.contains('resto-floor')) f.classList.add('screen');
   }
 
   // placeholders bake when they come within a screen and a half

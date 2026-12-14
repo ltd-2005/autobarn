@@ -254,3 +254,73 @@ export function flowers(scene, { density = 1 } = {}) {
   heads.receiveShadow = stems.receiveShadow = true;
   scene.add(stems, heads);
 }
+
+// Real plant models on the verges (ferns, dry bushes, grass clumps and small flowers, from
+// models/foliage.glb, see scripts/pack-foliage.mjs). Each kind is instanced; a tint per instance
+// pulls the colours toward the late-summer field. A shared uniform sways the tops a little while
+// the scene is rendering anyway (the car moving, the pointer moving); nothing renders just for it.
+export function foliage(scene, gltf, { lowPower = false } = {}) {
+  const rnd = mulberry(53), m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), tint = new THREE.Color();
+  const time = { value: 0 };
+  const parts = {};
+  gltf.scene.traverse((o) => { if (o.isMesh) (parts[o.parent?.name && o.parent.name !== 'foliage' ? o.parent.name : o.name] ||= []).push(o); });
+  const kinds = {
+    fern_a: { h: [0.45, 0.8], n: 60, hue: [-0.01, 0.02], shadow: true },
+    fern_b: { h: [0.4, 0.7], n: 60, hue: [-0.01, 0.02], shadow: true },
+    fern_c: { h: [0.35, 0.55], n: 40, hue: [0, 0.03] },
+    fern_d: { h: [0.3, 0.5], n: 18, hue: [0, 0.03] },
+    dead_bush_1: { h: [0.55, 1.05], n: 26, shadow: true },
+    dead_bush_2: { h: [0.5, 0.95], n: 26, shadow: true },
+    grass_1: { h: [0.3, 0.5], n: 70, golden: true },
+    grass_2: { h: [0.35, 0.7], n: 140, golden: true },
+    grass_3: { h: [0.35, 0.7], n: 140, golden: true },
+    grass_4: { h: [0.3, 0.6], n: 120, golden: true },
+    grass_5: { h: [0.4, 0.75], n: 120, golden: true },
+    grass_6: { h: [0.3, 0.55], n: 110, golden: true },
+    flower_a_1: { h: [0.16, 0.26], n: 50, far: true }, flower_a_3: { h: [0.16, 0.26], n: 40, far: true },
+    flower_b_2: { h: [0.08, 0.13], n: 30, far: true }, flower_b_4: { h: [0.08, 0.13], n: 30, far: true },
+    flower_c_1: { h: [0.22, 0.34], n: 50, far: true }, flower_c_3: { h: [0.22, 0.34], n: 50, far: true },
+  };
+  const out = [];
+  for (const [name, k] of Object.entries(kinds)) {
+    const meshes = parts[name]; if (!meshes) continue;
+    const N = Math.round(k.n * (lowPower ? 0.5 : 1));
+    const mats = [];
+    for (let i = 0; i < N * 6 && mats.length < N; i++) {
+      // most plants hug the verges; a few wander into the field
+      const z = -34 + rnd() ** 0.7 * 44, side = rnd() < 0.5 ? -1 : 1;
+      const off = ROAD_HALF + 0.35 + (rnd() < 0.75 ? rnd() ** 1.6 * 4.5 : rnd() * 16);
+      const x = roadX(Math.min(z, 12)) + side * off, d = Math.abs(roadDist(x, z));
+      if (d < ROAD_HALF + 0.3) continue;
+      const h = k.h[0] + rnd() * (k.h[1] - k.h[0]);
+      // close to the lens only low plants, so nothing big walls off the car
+      if ((z > 4 && h > 0.6) || (k.far && z > 1)) continue;
+      if (noise(x * 0.22 + name.length, z * 0.22) < 0.38) continue; // clumps, not an even carpet
+      p.set(x, height(x, z) - 0.03, z);
+      q.setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.12, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.12));
+      s.setScalar(h);
+      mats.push(m.clone().compose(p, q, s));
+    }
+    for (const src of meshes) {
+      const mat = src.material.clone();
+      mat.alphaTest = 0.5; mat.transparent = false; mat.side = THREE.DoubleSide; mat.roughness = 1; mat.metalness = 0;
+      if (mat.map) mat.map.anisotropy = 4;
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uTime = time;
+        sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          float sway = sin(uTime * 1.3 + wp.x * 0.7 + wp.z * 0.5) * 0.06 + sin(uTime * 2.9 + wp.z) * 0.02;
+          transformed.x += sway * position.y * position.y;`);
+      };
+      const im = new THREE.InstancedMesh(src.geometry, mat, mats.length);
+      mats.forEach((mm, i) => {
+        im.setMatrixAt(i, mm);
+        if (k.golden) im.setColorAt(i, tint.setHSL(0.12 + rnd() * 0.04, 0.45 + rnd() * 0.25, 0.72 + rnd() * 0.18));
+        else im.setColorAt(i, tint.setHSL(0.15 + (k.hue ? k.hue[0] + rnd() * (k.hue[1] - k.hue[0]) : 0), 0.15, 0.85 + rnd() * 0.15).lerp(new THREE.Color(1, 1, 1), 0.6));
+      });
+      im.castShadow = !!k.shadow && !lowPower; im.receiveShadow = true; im.frustumCulled = false;
+      scene.add(im); out.push(im);
+    }
+  }
+  return { update(t) { time.value = t; }, count: out.reduce((a, b) => a + b.count, 0) };
+}

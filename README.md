@@ -32,10 +32,13 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 
 ## Design
 
-- Type: Archivo (variable width and weight) for all text, Geist Mono for numbers only. Both are self-hosted in `src/fonts` (SIL Open Font License). Big type uses the width axis: titles open from condensed to normal as they appear, letters condense with scroll speed, and the hero letters widen near the pointer. No italics anywhere.
-- Color: cool concrete grey with one amber accent, a dark band for restoration, and a dark theme that follows the system setting.
-- Shape: anything you press is a pill, photo frames have a 6 px radius, nothing else is rounded.
-- The scrollbar is always shown (its thumb is a strip of tyre tread) and the gutter is reserved, so the layout never shifts.
+- Type: Geist Mono for every title, Archivo for body text and buttons, both self-hosted in `src/fonts` (SIL Open Font License). Kinetic type uses the weight axis only (mono widths never change): hero letters thin with scroll speed and grow heavier near the pointer, the step numbers fill in as the walk-through scrolls, the footer lettering thins with speed. Highlighted words are `<strong>` (bold plus the amber ink) and arrive with the rest of their line. No italics and no blurred shadows anywhere.
+- Color: cool concrete grey with one amber accent and a dark theme that follows the system setting. The page fades to night (registered colour properties, so it is a real crossfade) across the restoration band and the strip after it.
+- Materials: paper grain over the whole page and a soft concrete mottle under it, a diamond tread plate behind the walk-through and ruled work-order lines behind the booking form, all baked once in `src/texture.js`. A stained shop-floor photo (slot 17) sits faintly behind the night band.
+- Moving strips (`src/tapes.js`): two strips of words and photo pills that run with the scroll speed, pause off screen, and on hover make a word heavier and push its neighbours aside.
+- Footer: a dusk photo drifting slowly with cursor parallax, lettering set across three offsets, a green road sign, and a roller door that lifts as you scroll down to it.
+- Shape: buttons have a 7 px radius (never pills) and do not move on hover: the colour dissolves to amber, the label rolls to a second copy, and a solid offset shadow slides out behind. Photo frames have a 6 px radius; photo pills in the strips are fully rounded.
+- The native scrollbar is hidden and `src/scrollbar.js` draws one that is always there (thumb is a strip of tyre tread, draggable, click the track to jump), so the page width never changes when sections pin, open or close.
 
 ## How the hero works
 
@@ -61,6 +64,14 @@ A slot without a photo shows a halftone placeholder with its number in the corne
     node scripts/pack-car.mjs public/models/car.glb public/models/car.glb
 
 License: "Old Rusty Car 2" by Renafox on Sketchfab is CC BY-NC 4.0 (non-commercial). A business website is commercial use, so get a commercial license from the author or swap in another model before launch. The footer credit meets the attribution term meanwhile.
+
+## Foliage models
+
+`public/models/foliage.glb` (0.8 MB) packs the plants used along the hero verges from three downloads (38 MB together): ferns, dry bushes, grass clumps and small flowers. The palms in the Florida set are left out.
+
+    node scripts/pack-foliage.mjs path/to/some_foliage.glb path/to/florida_foliage.glb path/to/stylized_foliage.glb
+
+All three are CC BY 4.0, which allows commercial use with credit (given in the footer): "Some Foliage" and "Stylized Foliage" by soidev, "Florida Foliage" by Kenny Maguire Studio, all on Sketchfab.
 
 ## Booking form
 

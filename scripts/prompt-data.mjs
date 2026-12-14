@@ -7,7 +7,7 @@ export const SCENES = {
   },
   'road-dusk': {
     scene: 'A two-lane country road with worn yellow center lines winding down a wooded Vermont hill at dusk, seen from near the top. A single car far down the road with its red tail lights on, a dented guardrail on one side, a leaning mailbox on a post, bare branches mixed with late autumn leaves.',
-    composition: 'The road enters at the lower right and bends away to the left, off-centre; horizon in the upper third and tilted slightly by the slope; the car is small and placed left of centre.',
+    composition: 'Wide and calm, made to sit behind big footer lettering: the road enters at the lower right and bends away to the left, off-centre; horizon in the upper third and tilted slightly by the slope; the car is small and placed right of centre. Keep the left half and the lower third quiet and dark (trees, verge, tarmac) with no bright detail, because text covers them. The site darkens the photo and drifts slowly across it, so leave about 10% of spare picture on every side.',
     light: 'Deep blue dusk with a last orange band on the horizon, tail lights as the only warm points.',
   },
   'bay-lift': {
@@ -39,6 +39,11 @@ export const SCENES = {
     scene: 'A handheld automotive scan tool plugged by its cable into the diagnostic port under the dashboard of a 2010s car, driver door open, worn floor mat and a crumpled receipt on the floor. The scan tool screen is angled away and not readable.',
     composition: 'From outside the open driver door, low, looking up under the dash; the tool hangs right of centre, the steering column cuts the upper left corner.',
     light: 'Dim cabin with daylight spilling in from the door and the warm glow of dashboard warning lights.',
+  },
+  'floor-texture': {
+    scene: 'Close top-down view of a worn concrete workshop floor: grey epoxy paint worn through to bare concrete in patches, old oil stains of different sizes, a faint tyre mark, a hairline crack, a few flecks of dried yellow line paint and grit. Nothing else in frame: no tools, no feet, no drain.',
+    composition: 'Straight down but very slightly skewed, with the stains and the crack spread unevenly so no part repeats or mirrors another; the darkest stain sits low and to the left.',
+    light: 'Flat, even overhead LED light with no hot spot, so it works as a seamless background texture.',
   },
   'tool-wall': {
     scene: 'A pegboard wall in a repair shop with well used hand tools: combination wrenches in a slightly uneven row, screwdrivers, pliers, a torque wrench, outline marks of tools that are missing because they are in use, a grease smear, an old wall calendar with no readable text half out of frame.',
