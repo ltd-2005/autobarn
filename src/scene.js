@@ -194,7 +194,7 @@ function buildRoom(scene, tex, { lowPower }) {
       const t = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 0.1), glow); t.position.set(x, CEIL - 0.5, z); scene.add(t);
     }
   }
-  return { floor };
+  return { floor, floorGeo: fg };
 }
 
 function mergeGeos(geos) {
@@ -288,8 +288,13 @@ async function loadModel(url, onProgress) {
   }
 }
 
-export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: !lowPower, powerPreference: 'high-performance' });
+// Two layers, so the HTML headline can sit between the room and the car: each frame the room (with
+// the car, for its shadow and contact) is drawn and copied to the back canvas, then the car alone is
+// drawn on the transparent front canvas, hidden where the floor is in front of it (the pit edge).
+const CAR_LAYER = 1;
+export async function createHero(canvas, { backCanvas, reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage }) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: true, antialias: !lowPower, powerPreference: 'high-performance' });
+  const bctx = backCanvas.getContext('2d', { alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -307,14 +312,18 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   key.position.set(0.6, CEIL - 0.06, 0.8); key.target.position.set(0, 0, 0);
   key.castShadow = true; key.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
   key.shadow.camera.near = 0.5; key.shadow.camera.far = 14; key.shadow.bias = -0.0003; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
+  key.layers.enable(CAR_LAYER);
   scene.add(key, key.target);
   const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.06, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1da').multiplyScalar(2) }));
   fixture.position.set(0.6, CEIL - 0.03, 0.8); scene.add(fixture);
-  scene.add(new THREE.HemisphereLight('#9fb4c6', '#4a453f', 0.75));
+  const hemi = new THREE.HemisphereLight('#9fb4c6', '#4a453f', 0.75); hemi.layers.enable(CAR_LAYER); scene.add(hemi);
 
   // textures were baked in a worker while the page animated in
   const tex = await (garage || startGarage({ lowPower }));
-  buildRoom(scene, tex, { lowPower });
+  const { floorGeo } = buildRoom(scene, tex, { lowPower });
+  // depth-only floor for the front pass, so the floor still hides the car as it sinks into the pit
+  const occluder = new THREE.Mesh(floorGeo, new THREE.MeshBasicMaterial({ colorWrite: false }));
+  occluder.layers.set(CAR_LAYER); scene.add(occluder);
   await yieldNow();
   const { platform } = buildLift(scene, studio);
 
@@ -322,7 +331,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   const gltf = await loadModel(modelUrl, onProgress);
   const car = gltf.scene.getObjectByName('Car');
   const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((n) => car.getObjectByName(n));
-  car.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMap = studio; o.material.envMapIntensity = 0.4; if (o.material.map) o.material.map.anisotropy = 8; } });
+  car.traverse((o) => { o.layers.enable(CAR_LAYER); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMap = studio; o.material.envMapIntensity = 0.4; if (o.material.map) o.material.map.anisotropy = 8; } });
   const base = new THREE.Group(), body = new THREE.Group();
   base.rotation.y = HEADING; base.add(contactBlob(), body); body.add(car); platform.add(base);
 
@@ -340,9 +349,17 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
 
   const look = { x: 0, y: 0, tx: 0, ty: 0 };
   let aspect = 1;
+  function draw() {
+    scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true;
+    renderer.render(scene, camera);
+    bctx.drawImage(canvas, 0, 0);
+    scene.background = null; camera.layers.set(CAR_LAYER); renderer.shadowMap.autoUpdate = false;
+    renderer.render(scene, camera);
+  }
   function frameCamera() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     renderer.setSize(w, h, false);
+    backCanvas.width = canvas.width; backCanvas.height = canvas.height;
     aspect = w / h; camera.aspect = aspect;
     aimCamera();
   }
@@ -362,7 +379,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
   const textures = new Set();
   scene.traverse((o) => { if (o.material) for (const k of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]) textures.add(o.material[k]); });
   for (const t of textures) { renderer.initTexture(t); await yieldNow(); }
-  renderer.render(scene, camera);
+  draw();
 
   function tick(now) {
     raf = 0;
@@ -376,7 +393,7 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
     look.x += (look.tx - look.x) * k; look.y += (look.ty - look.y) * k;
     const camMoving = Math.abs(look.tx - look.x) + Math.abs(look.ty - look.y) > 0.002;
     pose(); aimCamera();
-    renderer.render(scene, camera);
+    draw();
     const still = (drive.settled || !simOn) && lift === goal && !camMoving;
     if (still) { running = false; if (!done && drive.settled) { done = true; api.onSettled?.(); } return; }
     if (visible) raf = requestAnimationFrame(tick);
@@ -389,14 +406,14 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
       const t = Math.min(1, Math.max(0, p / 0.62));
       if (Math.abs(t - liftTarget) < 1e-5) return;
       liftTarget = t;
-      if (reducedMotion) { lift = t; pose(); aimCamera(); renderer.render(scene, camera); return; }
+      if (reducedMotion) { lift = t; pose(); aimCamera(); draw(); return; }
       wake();
     },
     play() {
       if (reducedMotion) return;
       drive.reset(); simOn = true; done = false; acc = 0; wake();
     },
-    resize() { frameCamera(); renderer.render(scene, camera); },
+    resize() { frameCamera(); draw(); },
     setPointer(x, y) {
       if (reducedMotion || (Math.abs(x - look.tx) < 0.004 && Math.abs(y - look.ty) < 0.004)) return;
       look.tx = x; look.ty = y; wake();
@@ -405,11 +422,11 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
       visible = v;
       if (v && running && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
     },
-    renderNow() { renderer.render(scene, camera); },
+    renderNow() { draw(); },
     debugSeek(t, l = 0) { // for screenshots: simulate to time t, sink the platform to l (0..1) and render
       drive = new Drive(); running = false; if (raf) cancelAnimationFrame(raf), raf = 0;
       for (let i = 0, n = Math.round(t / STEP); i < n; i++) drive.step(STEP);
-      lift = liftTarget = l; pose(); aimCamera(); renderer.render(scene, camera);
+      lift = liftTarget = l; pose(); aimCamera(); draw();
     },
     // for QA: triangles per drawn object and the time a full frame takes (scripts/polys.mjs)
     stats() {
@@ -420,16 +437,16 @@ export async function createHero(canvas, { reducedMotion, onProgress, modelUrl, 
         const tris = o.isMesh ? n / 3 : 0, inst = o.isInstancedMesh ? o.count : 1;
         rows.push({ name: o.name || o.parent?.name || o.type, tris, inst, total: tris * inst });
       });
-      renderer.info.reset(); renderer.info.autoReset = false; renderer.render(scene, camera);
+      renderer.info.reset(); renderer.info.autoReset = false; draw();
       const info = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles };
       renderer.info.autoReset = true;
       return { rows, info };
     },
     bench(n = 30) {
       const gl = renderer.getContext(), px = new Uint8Array(4);
-      renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       const t0 = performance.now();
-      for (let i = 0; i < n; i++) { renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
+      for (let i = 0; i < n; i++) { draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
       return (performance.now() - t0) / n;
     },
     get done() { return done; },

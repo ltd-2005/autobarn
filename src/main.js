@@ -22,7 +22,7 @@ gsap.ticker.lagSmoothing(0);
 const root = document.documentElement;
 const pin = document.querySelector('.hero-pin');
 const hero = pin.querySelector('.hero');
-const canvas = hero.querySelector('.stage');
+const canvas = hero.querySelector('.stage'), backCanvas = hero.querySelector('.stage-back');
 const poster = hero.querySelector('.poster');
 const loader = hero.querySelector('.loader');
 const loadBar = loader.querySelector('.bar-track span');
@@ -40,15 +40,17 @@ document.querySelectorAll('.curtain span').forEach((el, i) => el.style.setProper
 const chars = [...headline.querySelectorAll('.split')].flatMap(splitChars);
 if (!reducedMotion) gsap.set(chars, { yPercent: -118 });
 
-// hang the headline on the back wall, just clear of the parked car's roof, whatever the screen shape
+// hang the headline on the back wall, low enough that the parked car hides the lower half of its last
+// line (the car is drawn on a layer in front of it), whatever the screen shape
 function placeHeadline() {
   const w = hero.clientWidth, h = hero.clientHeight;
-  const floor = bar.offsetHeight + 8, roof = roofScreenY(w, h) - h * 0.03;
-  // shrink the letters (never grow them) until both lines fit between the header and the roof
+  const floor = bar.offsetHeight + 8, roof = roofScreenY(w, h);
+  const lineH = () => headline.querySelector('.l2').getBoundingClientRect().height;
+  // shrink the letters (never grow them) if the screen is too short for both lines above that point
   headline.style.fontSize = '';
-  const natural = headline.offsetHeight;
-  if (natural > roof - floor) headline.style.fontSize = (parseFloat(getComputedStyle(headline).fontSize) * Math.max(0.5, (roof - floor) / natural)).toFixed(1) + 'px';
-  headline.style.top = Math.max(floor, roof - headline.offsetHeight) + 'px';
+  const need = headline.offsetHeight - lineH() * 0.5;
+  if (need > roof - floor) headline.style.fontSize = (parseFloat(getComputedStyle(headline).fontSize) * Math.max(0.5, (roof - floor) / need)).toFixed(1) + 'px';
+  headline.style.top = Math.max(floor, roof - headline.offsetHeight + lineH() * 0.5) + 'px';
 }
 placeHeadline();
 
@@ -320,7 +322,7 @@ addEventListener('resize', () => {
 // a cheap check: making a throwaway GL context costs tens of milliseconds; if the real one fails,
 // createHero throws and the poster shows instead
 const webglOk = () => !!(window.WebGL2RenderingContext || window.WebGLRenderingContext);
-function showPoster() { canvas.hidden = true; poster.hidden = false; loader.classList.add('done'); }
+function showPoster() { canvas.hidden = backCanvas.hidden = true; poster.hidden = false; loader.classList.add('done'); }
 
 async function start() {
   if (!webglOk()) return showPoster();
@@ -328,13 +330,13 @@ async function start() {
   const garage = startGarage({ lowPower });
   try {
     const { createHero } = await import('./scene.js');
-    hero3d = await createHero(canvas, { reducedMotion, lowPower, coarse, garage, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
+    hero3d = await createHero(canvas, { backCanvas, reducedMotion, lowPower, coarse, garage, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
   } catch (err) {
     console.error('Hero 3D failed, using the poster instead', err);
     return showPoster();
   }
   loader.classList.add('done');
-  canvas.classList.add('ready');
+  canvas.classList.add('ready'); backCanvas.classList.add('ready');
   window.__hero = hero3d; // handy for QA screenshots
   addEventListener('resize', () => hero3d.resize(), { passive: true });
   new IntersectionObserver(([e]) => { pinVisible = e.isIntersecting; syncHero3d(); }).observe(pin);
