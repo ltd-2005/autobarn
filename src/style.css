@@ -138,9 +138,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
   -webkit-mask-size:var(--mask-w,120px) 300%;mask-size:var(--mask-w,120px) 300%;-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x;-webkit-mask-position:0 0;mask-position:0 0}
 .hero.dissolving{-webkit-mask-image:var(--mask);mask-image:var(--mask)}
 .sky{position:absolute;inset:-4%;z-index:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 35%,var(--haze) 50%,var(--haze) 100%);will-change:transform}
-.clouds{position:absolute;left:-8%;right:-8%;top:0;height:50%;background:30% 100%/cover no-repeat;opacity:0;transition:opacity 1.2s ease;animation:drift 140s ease-in-out infinite alternate}
+.clouds{position:absolute;left:-8%;right:-8%;top:0;height:50%;background:30% 100%/cover no-repeat;opacity:0;transition:opacity 1.2s ease;animation:sky-drift 80s ease-in-out -24s infinite alternate}
 .clouds.on{opacity:1}
-@keyframes drift{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,0,0)}}
+/* own name: the footer photo already has a 'drift' keyframes, which overrode this one */
+@keyframes sky-drift{from{transform:translate3d(-6%,0,0)}to{transform:translate3d(6%,0,0)}}
 .sun{position:absolute;left:4%;top:44%;width:46%;aspect-ratio:1.6;background:radial-gradient(closest-side,rgba(255,238,205,.95),rgba(255,236,200,0));will-change:transform}
 .headline{position:absolute;z-index:1;left:var(--gut);right:var(--gut);top:16vh;margin:0;
   font:760 clamp(64px,15.4vw,300px)/.86 var(--display);letter-spacing:-.06em;text-transform:uppercase;will-change:transform}
