@@ -9,7 +9,7 @@ import { odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, befo
 import { grain, mottle, plate } from './texture.js';
 import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
-import { startWorld } from './world.js';
+import { startGarage } from './garage-tex.js';
 import { setupSound } from './sound.js';
 import { setupDoor } from './door.js';
 
@@ -27,7 +27,6 @@ const poster = hero.querySelector('.poster');
 const loader = hero.querySelector('.loader');
 const loadBar = loader.querySelector('.bar-track span');
 const headline = hero.querySelector('.headline');
-const sky = hero.querySelector('.sky'), sun = hero.querySelector('.sun');
 const bar = document.querySelector('.bar');
 const MODEL_URL = new URL(pin.dataset.model || 'models/car.glb', document.baseURI).href;
 
@@ -41,13 +40,15 @@ document.querySelectorAll('.curtain span').forEach((el, i) => el.style.setProper
 const chars = [...headline.querySelectorAll('.split')].flatMap(splitChars);
 if (!reducedMotion) gsap.set(chars, { yPercent: -118 });
 
-// park the headline so the car's roofline cuts across its last line, whatever the screen shape
+// hang the headline on the back wall, just clear of the parked car's roof, whatever the screen shape
 function placeHeadline() {
   const w = hero.clientWidth, h = hero.clientHeight;
-  const lines = headline.querySelectorAll('.line');
-  const last = lines[lines.length - 1].getBoundingClientRect().height;
-  const top = roofScreenY(w, h) - headline.offsetHeight + last * (w / h < 1 ? 0.39 : 0.45);
-  headline.style.top = Math.max(bar.offsetHeight + 8, top) + 'px';
+  const floor = bar.offsetHeight + 8, roof = roofScreenY(w, h) - h * 0.03;
+  // shrink the letters (never grow them) until both lines fit between the header and the roof
+  headline.style.fontSize = '';
+  const natural = headline.offsetHeight;
+  if (natural > roof - floor) headline.style.fontSize = (parseFloat(getComputedStyle(headline).fontSize) * Math.max(0.5, (roof - floor) / natural)).toFixed(1) + 'px';
+  headline.style.top = Math.max(floor, roof - headline.offsetHeight) + 'px';
 }
 placeHeadline();
 
@@ -100,12 +101,6 @@ fontsReady.then(() => {
   }
   setupScroll();
   heroGo();
-  // the photo sky loads after the headline is in, decodes off the main thread, then fades in over the gradient
-  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => {
-    const img = new Image();
-    img.src = new URL(lowPower || coarse ? './sky-s.webp' : './sky.webp', document.baseURI).href;
-    img.decode().then(() => { const c = document.createElement('div'); c.className = 'clouds'; c.style.backgroundImage = `url(${img.src})`; sky.prepend(c); requestAnimationFrame(() => c.classList.add('on')); }, () => {});
-  }, { timeout: 1500 });
 });
 const textReady = fontsReady.then(() => new Promise((r) => setTimeout(r, reducedMotion ? 0 : repeat ? 900 : 1700)));
 
@@ -125,7 +120,7 @@ if (fancyPointer) {
 }
 
 // ---- the hero frame: parallax, kinetic width, dissolve ---------------------------------------
-const view = { px: 0, py: 0, vel: 0, stretch: [] , lastHead: '', lastSky: '' };
+const view = { px: 0, py: 0, vel: 0, stretch: [], lastHead: '' };
 let heroH = 0, maskOn = false, lastMask = '';
 const maskUrl = reducedMotion ? '' : dissolveMask();
 function sizeHero() { heroH = hero.clientHeight; hero.style.setProperty('--mask-w', (heroH / 8).toFixed(1) + 'px'); }
@@ -139,11 +134,9 @@ function heroFrame() {
   if (reducedMotion || !heroVisible) return;
   const k = 0.08;
   view.px += (ptr.x - view.px) * k; view.py += (ptr.y - view.py) * k;
-  const shift = -heroP * 10; // vh
+  const shift = -heroP * 40; // vh: the headline rises away as the platform sinks
   const head = `translate3d(${(-view.px * 16).toFixed(1)}px,calc(${shift.toFixed(2)}vh + ${(-view.py * 10).toFixed(1)}px),0)`;
   if (head !== view.lastHead) { headline.style.transform = head; view.lastHead = head; }
-  const sk = `translate3d(${(view.px * 22).toFixed(1)}px,${(view.py * 12 + heroP * 40).toFixed(1)}px,0)`;
-  if (sk !== view.lastSky) { sky.style.transform = sk; sun.style.transform = `translate3d(${(view.px * -30).toFixed(1)}px,${(view.py * -16).toFixed(1)}px,0)`; view.lastSky = sk; }
   hero3d?.setPointer?.(view.px, view.py);
   // letters thin out with scroll speed and grow heavier near the pointer (weight only: the mono font keeps every width)
   const speed = Math.min(1, Math.abs(view.vel) / 40);
@@ -180,7 +173,7 @@ function setupScroll() {
     gsap.ticker.add(() => { view.vel *= 0.92; heroFrame(); });
   }
 
-  // hero: while pinned, the car pulls off its mark and drives past the camera
+  // hero: while pinned, the lift platform sinks and takes the car down into the pit
   ScrollTrigger.create({
     trigger: pin, start: 'top top', end: 'bottom bottom',
     onUpdate: (st) => { heroP = st.progress; hero3d?.setScroll(heroP); sound.engine(heroP); bar.classList.toggle('solid', heroP > 0.8); },
@@ -331,11 +324,11 @@ function showPoster() { canvas.hidden = true; poster.hidden = false; loader.clas
 
 async function start() {
   if (!webglOk()) return showPoster();
-  // the landscape starts building in a worker while the 3D code downloads
-  const world = startWorld({ lowPower });
+  // the garage textures start baking in a worker while the 3D code downloads
+  const garage = startGarage({ lowPower });
   try {
     const { createHero } = await import('./scene.js');
-    hero3d = await createHero(canvas, { reducedMotion, lowPower, coarse, world, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
+    hero3d = await createHero(canvas, { reducedMotion, lowPower, coarse, garage, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
   } catch (err) {
     console.error('Hero 3D failed, using the poster instead', err);
     return showPoster();

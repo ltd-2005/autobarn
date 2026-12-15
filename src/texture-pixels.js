@@ -1,5 +1,5 @@
 // Pixel math for the concrete mottle, shared by the bake worker and the page fallback.
-import { noise } from './terrain.js';
+import { noise } from './noise.js';
 
 export function mottlePixels(w, h) {
   const d = new Uint8ClampedArray(w * h * 4);
