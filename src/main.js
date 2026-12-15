@@ -11,6 +11,7 @@ import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
 import { startWorld } from './world.js';
 import { setupSound } from './sound.js';
+import { setupDoor } from './door.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -211,8 +212,7 @@ function setupScroll() {
   lenis?.on('scroll', (l) => tapes.forEach((t) => t.speed(l.velocity, l.direction)));
 
   // the footer is shut behind a roller door that lifts as you scroll down to it
-  const door = foot.querySelector('.door');
-  gsap.fromTo(door, { yPercent: 0 }, { yPercent: -101, ease: 'power1.in', scrollTrigger: { trigger: foot, start: 'top 92%', end: 'top 18%', scrub: 0.5, onUpdate: (st) => foot.classList.toggle('open', st.progress > 0.55) } });
+  setupDoor(foot, { lowPower }).tween({ trigger: foot, start: 'top 92%', end: 'top 14%', scrub: 0.6, onUpdate: (st) => foot.classList.toggle('open', st.progress > 0.55) });
   // the dusk photo leans away from the pointer and sinks slower than the page
   const fp = foot.querySelector('.foot-photo');
   gsap.fromTo(fp, { yPercent: -5 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: foot, start: 'top bottom', end: 'bottom bottom', scrub: true } });
