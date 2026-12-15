@@ -5,7 +5,7 @@
 // Sounds: a ratchet tick on hover, a socket-wrench clunk on click, a whoosh on menu jumps, an
 // motor hum that follows the lift platform in the hero, and one shop sound per section as
 // you arrive (air wrench, service bell, door bell, hammer on metal, a horn, the ignition, the
-// roller door).
+// lift's hydraulic pump).
 const KEY = 'hg-sound';
 const DEBUG = new URLSearchParams(location.search).has('debug');
 let ctx = null, out = null, noiseBuf = null, unlocked = false;
@@ -78,14 +78,12 @@ const S = {
   },
   // booking: the starter cranks and the engine catches
   book() { ignition(0.8); },
-  // footer: the roller door going up
+  // footer: the lift's hydraulic pump whines up and its valve hisses
   foot() {
-    const t = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
-    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(600, t + 0.9);
-    const am = ctx.createGain(), lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 26;
-    const depth = ctx.createGain(); depth.gain.value = 0.5; am.gain.value = 0.5; lfo.connect(depth).connect(am.gain);
-    const g = ctx.createGain(); env(g, t, 0.16, 0.08, 0.85);
-    s.connect(f).connect(am).connect(g).connect(out); s.start(t); lfo.start(t); s.stop(t + 1.1); lfo.stop(t + 1.1);
+    const t = ctx.currentTime, f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 380; f.connect(out);
+    tone(t, 52, 1.5, { type: 'sawtooth', gain: 0.06, attack: 0.2, to: 84, dest: f });
+    tone(t, 104, 1.5, { type: 'sine', gain: 0.03, attack: 0.2, to: 168 });
+    noise(t + 0.05, 1.1, { type: 'bandpass', freq: 3400, q: 0.8, gain: 0.035, attack: 0.25 });
   },
 };
 function ignition(level = 1) {

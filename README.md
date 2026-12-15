@@ -4,7 +4,7 @@ Live: https://ltd-2005.github.io/hillside-garage/
 
 Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of Quarry Road in Wexley, Vermont. The shop, its people, address and phone number are fictional (the phone number is in the 555-01xx range kept for fiction).
 
-An old sedan drives into a dim underground concrete garage, parks on a turntable lift in the middle of the floor and is turned to face the camera. Scrolling sinks the platform into its pit, taking the car down, while the hero dissolves into halftone dots. Below it: services (with a photo that follows the pointer), how a repair goes (a pinned sideways walk on wide screens), the shop with a rolling odometer, the restoration band with a before and after slider, reviews, booking, and a footer where the pointer leaves tyre tracks.
+An old sedan drives into a dim underground concrete garage, parks on a turntable lift in the middle of the floor and is turned to face the camera. Scrolling sinks the platform into its pit, taking the car down, while the hero dissolves into halftone dots. Below it: services (with a photo that follows the pointer), how a repair goes (a pinned sideways walk on wide screens), the shop with a rolling odometer, the restoration band with a before and after slider, reviews, booking, and a footer where the same lift rises back out of the pit with the car restored to factory new, and the pointer leaves tyre tracks.
 
 ## Hosting
 
@@ -33,7 +33,7 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 - Color: cool concrete grey with one amber accent and a dark theme that follows the system setting. The page fades to night (registered colour properties, so it is a real crossfade) across the restoration band and the strip after it.
 - Materials: paper grain over the whole page and a soft concrete mottle under it, a diamond tread plate behind the walk-through and ruled work-order lines behind the booking form, all baked once in `src/texture.js`. A stained shop-floor photo (slot 17) sits faintly behind the night band.
 - Moving strips (`src/tapes.js`): two strips of words and photo pills that run with the scroll speed, pause off screen, and on hover make a word heavier and push its neighbours aside.
-- Footer: a dusk photo drifting slowly with cursor parallax, lettering set across three offsets, a green road sign, and a roller door that lifts as you scroll down to it.
+- Footer: the hero's garage again in reverse. As the footer scrolls up, the platform rises out of the pit and turns, carrying the same car restored to factory new (glossy red and cream paint under a clear coat, mirror chrome, clean glass). It is a second instance of `src/scene.js` (`footer: true`), built only once the footer is within a screen and a half. Lettering is set across three offsets with a green road sign.
 - Shape: buttons have a 7 px radius (never pills) and do not move on hover: the colour dissolves to amber, the label rolls to a second copy, and a solid offset shadow slides out behind. Photo frames have a 6 px radius; photo pills in the strips are fully rounded.
 - The native scrollbar is hidden and `src/scrollbar.js` draws one that is always there (thumb is a strip of tyre tread, draggable, click the track to jump), so the page width never changes when sections pin, open or close.
 
@@ -64,7 +64,7 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 - a ratchet tick when the mouse moves over a button or link, and a softer one over cards and photos;
 - a wrench clunk on every click, and a whoosh on menu jumps;
 - a motor hum that follows the scroll while the lift platform moves in the hero;
-- one shop sound as each section arrives: an air wrench, a service bell, a door bell, panel beating, a horn, the ignition and the roller door.
+- one shop sound as each section arrives: an air wrench, a service bell, a door bell, panel beating, a horn, the ignition and the lift's hydraulic pump.
 
 The switch in the top bar mutes everything and the choice is remembered. Visitors who ask for reduced motion start muted. Add `?debug` to the address to log which sounds play in `window.__snd`.
 
@@ -76,6 +76,12 @@ The switch in the top bar mutes everything and the choice is remembered. Visitor
     node scripts/pack-car.mjs public/models/car.glb public/models/car.glb
 
 License: "Old Rusty Car 2" by Renafox on Sketchfab is CC BY-NC 4.0 (non-commercial). A business website is commercial use, so get a commercial license from the author or swap in another model before launch. The footer credit meets the attribution term meanwhile.
+
+## Factory-new car
+
+The footer's car is the same model with its texture atlas repainted by `scripts/make-new-car.mjs`, which writes `public/models/car-new.webp` (colour), `car-new-mr.webp` (clear coat, roughness, metalness) and `car-new-n.webp` (normals). It sorts every texel into chrome, glass, rubber, gaps and paint from the original metal and roughness maps, closes small holes so rust spots don't survive, and paints the body red with a cream roof (the roof and side-panel rectangles in the script are specific to this model's atlas). Rerun it after changing the car model:
+
+    node scripts/make-new-car.mjs
 
 ## Booking form
 
