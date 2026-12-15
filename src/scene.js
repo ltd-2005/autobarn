@@ -341,9 +341,9 @@ async function restore(car, { base, mr, n }, studio) {
 // say they are, and steps down (never up) when the 3D frames keep running slow; the result is kept for
 // the visit. ?quality=0|1|2 forces a level. On a capable desktop nothing changes from before.
 const QUALITY = [
-  { pr: () => 0.8, shadow: 512 },
-  { pr: () => 1.25, shadow: 1024 },
-  { pr: (coarse) => (coarse ? 1.5 : 2), shadow: 2048 },
+  { pr: () => 0.8, shadow: 512, dof: 0 },     // no depth of field: the room is drawn straight to the canvas
+  { pr: () => 1.25, shadow: 1024, dof: 12 },
+  { pr: (coarse) => (coarse ? 1.5 : 2), shadow: 2048, dof: 24 },
 ];
 function gpuTier(renderer) {
   try {
@@ -361,6 +361,58 @@ function startLevel(renderer, lowPower) {
   try { kept = sessionStorage.getItem('hg-quality'); } catch {}
   const level = Math.min(gpuTier(renderer), lowPower ? 1 : 2, kept === null ? 2 : +kept);
   return { level, forced: false };
+}
+
+// ---- depth of field -------------------------------------------------------------------------------
+// The room pass is drawn into a float target with its depth, then one full-screen pass blurs each pixel
+// by how far it sits from the car (the focus distance): the car and the platform under it stay sharp,
+// the walls and the far floor go soft. A golden-angle disc of taps; a tap only counts if its own blur
+// reaches the pixel, so the sharp car never smears into the soft wall behind it. Tone mapping and the
+// sRGB conversion happen here, since a render target skips them. Off at quality 0.
+const DOF_MAX = 24;
+function makeDof() {
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { tColor: { value: null }, tDepth: { value: null }, texel: { value: new THREE.Vector2() }, focus: { value: 10 },
+      near: { value: 0.1 }, far: { value: 200 }, maxR: { value: 8 }, taps: { value: 24 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform sampler2D tColor, tDepth; uniform vec2 texel; uniform float focus, near, far, maxR; uniform int taps;
+      varying vec2 vUv;
+      vec2 cz(vec2 uv) { // blur radius in px, view distance
+        float d = texture2D(tDepth, uv).x, z = near * far / (far - d * (far - near));
+        return vec2(clamp(abs(z - focus) / z * 1.6 - 0.08, 0.0, 1.0) * maxR, z);
+      }
+      void main() {
+        vec2 p0 = cz(vUv); float c0 = p0.x;
+        vec4 base = texture2D(tColor, vUv), sum = base; float w = 1.0;
+        if (c0 > 0.5) {
+          const float rot = 0.0;
+          for (int i = 0; i < ${DOF_MAX}; i++) {
+            if (i >= taps) break;
+            float r = sqrt((float(i) + 0.5) / float(taps)) * c0, a = float(i) * 2.3999632 + rot;
+            vec2 uv = vUv + vec2(cos(a), sin(a)) * r * texel;
+            vec2 p = cz(uv);
+            // a sharper tap in front of this pixel (the car against the wall) never leaks into its blur;
+            // a background tap from the other side takes its place, so the blur next to the car stays even
+            if (p.y < p0.y * 0.94) {
+              // the tap on the opposite side (mirrored through this pixel) stands in for it
+              vec2 m = 2.0 * vUv - uv; vec2 q = cz(m);
+              if (q.y < p0.y * 0.94) { sum += base; w += 1.0; continue; }
+              uv = m; p = q;
+            }
+            float k = clamp(p.x - r + 1.0, 0.0, 1.0);
+            sum += texture2D(tColor, uv) * k; w += k;
+          }
+        }
+        gl_FragColor = sum / w;
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+    depthTest: false, depthWrite: false,
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
+  const post = new THREE.Scene(); post.add(quad);
+  return { mat, post, cam: new THREE.Camera(), rt: null, size: new THREE.Vector2() };
 }
 
 // Two layers, so the HTML headline can sit between the room and the car: each frame the room (with
@@ -451,6 +503,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((n) => car.getObjectByName(n));
   if (newCar) await restore(car, newCar, studio);
   car.traverse((o) => { o.layers.enable(CAR_LAYER); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMap = studio; if (!newCar) o.material.envMapIntensity = 0.4; if (o.material.map) o.material.map.anisotropy = 8; } });
+  const carMats = new Set(); car.traverse((o) => { if (o.isMesh) carMats.add(o.material); });
   const base = new THREE.Group(), body = new THREE.Group();
   base.rotation.y = HEADING; base.add(contactBlob(), body); body.add(car); platform.add(base);
 
@@ -483,12 +536,43 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     dirty = false; own();
     renderer.toneMappingExposure = exposure; // per scene: the renderer may be shared
     scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true;
-    renderer.render(scene, camera);
-    if (!backCanvas) { if (off) show(front); else if (out) out.drawImage(renderer.domElement, 0, 0); return; }
+    const taps = QUALITY[gl.q.level].dof;
+    if (taps) roomWithDof(taps); else renderer.render(scene, camera);
+    if (!backCanvas) {
+      // one layer (the footer): the car goes on top of the blurred room again, sharp and antialiased
+      if (taps) {
+        scene.background = null; camera.layers.set(CAR_LAYER); renderer.shadowMap.autoUpdate = false;
+        renderer.autoClear = false; renderer.clearDepth(); renderer.render(scene, camera); renderer.autoClear = true;
+      }
+      if (off) show(front); else if (out) out.drawImage(renderer.domElement, 0, 0);
+      return;
+    }
     if (off) show(back); else bctx.drawImage(canvas, 0, 0);
     scene.background = null; camera.layers.set(CAR_LAYER); renderer.shadowMap.autoUpdate = false;
     renderer.render(scene, camera);
     if (off) show(front);
+  }
+  const focusAt = new THREE.Vector3();
+  function roomWithDof(taps) {
+    const d = gl.dof || (gl.dof = makeDof());
+    renderer.getDrawingBufferSize(d.size);
+    if (!d.rt) {
+      d.rt = new THREE.WebGLRenderTarget(d.size.x, d.size.y, { type: THREE.HalfFloatType, samples: 0, // no MSAA: colour and depth must agree at the car's edge, or the blur picks up a fringe
+        depthTexture: new THREE.DepthTexture(d.size.x, d.size.y, THREE.UnsignedIntType) });
+    } else if (d.rt.width !== d.size.x || d.rt.height !== d.size.y) d.rt.setSize(d.size.x, d.size.y);
+    // the room is blurred without the car in it (the car still casts its shadow: that pass has its own
+    // materials), so nothing of the car can bleed into the blur; the car is drawn sharp on top afterwards
+    for (const m of carMats) { m.userData.dw ??= m.depthWrite; m.colorWrite = false; m.depthWrite = false; }
+    renderer.setRenderTarget(d.rt); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    for (const m of carMats) { m.colorWrite = true; m.depthWrite = m.userData.dw; }
+    const u = d.mat.uniforms, pr = renderer.getPixelRatio();
+    platform.getWorldPosition(focusAt); focusAt.y += 0.7; // where the car parks, so focus never hunts while it drives in
+    u.tColor.value = d.rt.texture; u.tDepth.value = d.rt.depthTexture;
+    u.texel.value.set(1 / d.size.x, 1 / d.size.y);
+    u.focus.value = camera.position.distanceTo(focusAt);
+    u.near.value = camera.near; u.far.value = camera.far;
+    u.maxR.value = 7 * pr; u.taps.value = taps;
+    renderer.render(d.post, d.cam);
   }
   function frameCamera() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
