@@ -128,7 +128,10 @@ export function setupFrames({ heroReady, heavy = Promise.resolve() }) {
     if (!saveData) Promise.all([first, heroReady]).then(() => {
       const go = () => {
         const mid = innerHeight / 2;
-        const q = real.map((f) => { const r = f.getBoundingClientRect(); return { f, d: Math.abs(r.top + r.height / 2 - mid) }; }).sort((a, b) => a.d - b.d);
+        // frames that aren't rendered at this size (the services thumbs are display:none on desktop) are
+        // skipped: they measured 0 wide, so they fetched the largest file, 1.3 MB nobody saw. The near
+        // observer above still has them, so they load if a resize shows them.
+        const q = real.filter((f) => f.getClientRects().length).map((f) => { const r = f.getBoundingClientRect(); return { f, d: Math.abs(r.top + r.height / 2 - mid) }; }).sort((a, b) => a.d - b.d);
         const next = () => { const j = q.shift(); if (j) fetchNow(j.f).then(next, next); };
         for (let k = 0; k < (slowNet ? 1 : 4); k++) next();
       };

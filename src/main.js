@@ -86,7 +86,7 @@ const setBig = odometer(bigOdo);
 setBig(reducedMotion ? +bigOdo.dataset.value : 0);
 rollLabels([...document.querySelectorAll('.btn')]);
 tilt([...document.querySelectorAll('.tilt')]);
-followPhoto(document.querySelector('.svc'), document.querySelector('.follow'), fillFrame);
+followPhoto(document.querySelector('.svc'), document.querySelector('.follow'), fillFrame, heroModel);
 const setBA = beforeAfter(document.querySelector('.ba'));
 tyreTracks(document.querySelector('.tracks'), document.querySelector('.foot'));
 
@@ -339,7 +339,9 @@ addEventListener('resize', () => {
 // a cheap check: making a throwaway GL context costs tens of milliseconds; if the real one fails,
 // createHero throws and the poster shows instead
 const webglOk = () => !!(window.WebGL2RenderingContext || window.WebGLRenderingContext);
-function showPoster() { canvas.hidden = backCanvas.hidden = true; poster.hidden = false; loader.classList.add('done'); heroModelGo(); heroBuiltGo(null); heroSettledGo(); }
+// the poster is only fetched when it is needed: a hidden <img src> still downloads, and it used to cost
+// 70 KB on the way to the car
+function showPoster() { canvas.hidden = backCanvas.hidden = true; if (!poster.src) poster.src = poster.dataset.src; poster.hidden = false; loader.classList.add('done'); heroModelGo(); heroBuiltGo(null); heroSettledGo(); }
 
 async function start() {
   if (!webglOk()) return showPoster();
