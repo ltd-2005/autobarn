@@ -336,6 +336,33 @@ async function restore(car, { base, mr, n }, studio) {
   });
 }
 
+// ---- quality: 2 full, 1 reduced (phones, weaker GPUs), 0 minimal (software rendering, struggling GPUs) ----
+// The level sets the render resolution and the shadow map. It starts from what the device and its GPU
+// say they are, and steps down (never up) when the 3D frames keep running slow; the result is kept for
+// the visit. ?quality=0|1|2 forces a level. On a capable desktop nothing changes from before.
+const QUALITY = [
+  { pr: () => 0.8, shadow: 512 },
+  { pr: () => 1.25, shadow: 1024 },
+  { pr: (coarse) => (coarse ? 1.5 : 2), shadow: 2048 },
+];
+function gpuTier(renderer) {
+  try {
+    const g = renderer.getContext(), ext = g.getExtension('WEBGL_debug_renderer_info');
+    const s = String(g.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : g.RENDERER)).toLowerCase();
+    if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(s)) return 0;
+    if (/intel.*\b(hd|uhd)\b|mali-(4|t|g[1-5]\d\b)|adreno\D*[2-5]\d\d\b|powervr|sgx|videocore/.test(s)) return 1;
+  } catch {}
+  return 2;
+}
+function startLevel(renderer, lowPower) {
+  const forced = /[?&]quality=([012])/.exec(location.search);
+  if (forced) return { level: +forced[1], forced: true };
+  let kept = null;
+  try { kept = sessionStorage.getItem('hg-quality'); } catch {}
+  const level = Math.min(gpuTier(renderer), lowPower ? 1 : 2, kept === null ? 2 : +kept);
+  return { level, forced: false };
+}
+
 // Two layers, so the HTML headline can sit between the room and the car: each frame the room (with
 // the car, for its shadow and contact) is drawn and copied to the back canvas, then the car alone is
 // drawn on the transparent front canvas, hidden where the floor is in front of it (the pit edge).
@@ -349,7 +376,7 @@ const CAR_LAYER = 1;
 // Where the browser can, the renderer draws into an OffscreenCanvas and each finished layer is handed to
 // its page canvas as an ImageBitmap (a swap, no copy). Otherwise it draws into the hero's front canvas
 // and the room layer (and a shared footer) are copied out with drawImage, which can wait on the GPU.
-export async function createHero(canvas, { backCanvas = null, reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage, footer = false, newCar = null, share = null }) {
+export async function createHero(canvas, { backCanvas = null, reducedMotion, onProgress, onModel, modelUrl, lowPower = false, coarse = false, garage, footer = false, newCar = null, share = null }) {
   const shared = share?._gl || null;
   let renderer = shared?.renderer || null, off = shared ? shared.off : null;
   if (!shared) {
@@ -365,7 +392,6 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   const out = shared && !off ? canvas.getContext('2d', { alpha: false }) : null; // copy path for a shared footer
   const show = (ctx) => ctx.transferFromImageBitmap(off.transferToImageBitmap());
   if (!shared) {
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
     // a standalone footer uses shaders the hero already compiled on this device; reading back every
     // program's log waits for the GPU to finish compiling, which turned its build into one long freeze
     if (footer) renderer.debug.checkShaderErrors = false;
@@ -374,7 +400,9 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   }
   const exposure = footer ? 1.12 : 1.0; // the footer's showroom is a little brighter
-  const gl = shared || { renderer, off, studio: null, car: null, owner: null };
+  const gl = shared || { renderer, off, studio: null, car: null, owner: null, q: { ...startLevel(renderer, lowPower), scenes: new Set(), n: 0, t: 0, cool: 0 } };
+  const ratio = (l) => Math.min(window.devicePixelRatio || 1, QUALITY[l].pr(coarse));
+  if (!shared) renderer.setPixelRatio(ratio(gl.q.level));
 
   const scene = new THREE.Scene();
   scene.background = FOG; scene.fog = new THREE.Fog(FOG, 16, 46);
@@ -388,7 +416,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   // key: a warm spot straight over the platform, the only light that casts shadows
   const key = new THREE.SpotLight('#ffe7c4', 110, 14, 0.78, 0.55, 1.6);
   key.position.set(0.6, CEIL - 0.06, 0.8); key.target.position.set(0, 0, 0);
-  key.castShadow = true; key.shadow.mapSize.set(lowPower ? 1024 : 2048, lowPower ? 1024 : 2048);
+  key.castShadow = true; key.shadow.mapSize.setScalar(QUALITY[gl.q.level].shadow);
   key.shadow.camera.near = 0.5; key.shadow.camera.far = 14; key.shadow.bias = -0.0003; key.shadow.normalBias = 0.02; key.shadow.radius = 3;
   key.layers.enable(CAR_LAYER);
   scene.add(key, key.target);
@@ -418,6 +446,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   // car: platform > base (slides in, faces the way it drives) > body (pitches on its springs)
   // the shared footer takes a copy of the hero's car (its geometry is already on the GPU) and repaints it
   const car = gl.car ? gl.car.clone(true) : (await loadModel(modelUrl, onProgress)).scene.getObjectByName('Car');
+  onModel?.();
   if (!gl.car) gl.car = car;
   const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((n) => car.getObjectByName(n));
   if (newCar) await restore(car, newCar, studio);
@@ -448,7 +477,9 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     renderer.setSize(W, H, false);
   }
   function draw() {
-    if (shared && !visible) { dirty = true; return; } // never draw into the hero's canvas while it may be on screen
+    // the copy path draws into the hero's own canvas, so never while it may be on screen; the bitmap path
+    // can draw any time, and the footer's first draw (shader and shadow set-up) then happens while it is built
+    if (shared && !visible && !off) { dirty = true; return; }
     dirty = false; own();
     renderer.toneMappingExposure = exposure; // per scene: the renderer may be shared
     scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true;
@@ -496,6 +527,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
 
   function tick(now) {
     raf = 0;
+    govern(now - last);
     const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
     if (simOn && !drive.settled) { acc += dt; while (acc >= STEP) { drive.step(STEP); acc -= STEP; } } else acc = 0;
     // the platform only goes down once the car is on it
@@ -511,6 +543,30 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     if (still) { running = false; if (!done && drive.settled) { done = true; api.onSettled?.(); } return; }
     if (visible) raf = requestAnimationFrame(tick);
   }
+  // Frame-time governor: when the 3D frames have averaged slower than 25 fps over the last 2 s of drawing, drop
+  // one level, then wait 3 s before judging again. Single stalls count as 200 ms at most, so a page-load
+  // hitch on a fast machine can't tip it.
+  function govern(ms) {
+    const q = gl.q;
+    if (q.forced || q.level === 0 || !(ms > 0)) return;
+    if (q.cool > 0) { q.cool -= ms; return; }
+    q.n++; q.t += Math.min(ms, 200);
+    if (q.t >= 2000) { if (q.t / q.n > 40) setLevel(q.level - 1); else q.n = q.t = 0; }
+  }
+  function setLevel(l) {
+    const q = gl.q;
+    q.level = l; q.n = q.t = 0; q.cool = 3000;
+    try { sessionStorage.setItem('hg-quality', String(l)); } catch {}
+    renderer.setPixelRatio(ratio(l));
+    for (const s of q.scenes) s.requality(l);
+  }
+  function requality(l) {
+    const n = QUALITY[l].shadow;
+    if (key.shadow.mapSize.x !== n) { key.shadow.mapSize.setScalar(n); key.shadow.map?.dispose(); key.shadow.map = null; }
+    frameCamera(); if (visible) draw(); else dirty = true;
+  }
+  gl.q.scenes.add({ requality });
+
   const wake = () => { running = true; if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
   const api = {
@@ -569,6 +625,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     get done() { return done; },
     onSettled: null,
     _gl: gl,
+    quality: () => gl.q.level,
   };
   return api;
 }

@@ -78,7 +78,7 @@ function fetchNow(frame, high) {
 const SCREEN_MS = typeof CSS !== 'undefined' && CSS.supports?.('transition-timing-function', 'linear(0, 1)') ? 720 : 1500;
 
 // ---- frames ----------------------------------------------------------------------------
-export function setupFrames({ heroReady }) {
+export function setupFrames({ heroReady, heavy = Promise.resolve() }) {
   const frames = [...document.querySelectorAll('.ph[data-slot]')];
   const real = [], fake = [];
   for (const f of frames) {
@@ -114,7 +114,10 @@ export function setupFrames({ heroReady }) {
   if (real.length) {
     const onScreen = (f) => { const r = f.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.width > 0; };
     const now = real.filter(onScreen);
-    const first = Promise.race([Promise.all(now.map((f) => fetchNow(f, true))), new Promise((r) => setTimeout(r, 2500))]);
+    // photos off screen also wait for the page's heavy asset (the 3D hero's car), 8 s at most, so on a slow
+    // link the car isn't sharing its bandwidth with photos nobody can see yet
+    const capped = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+    const first = Promise.all([capped(Promise.all(now.map((f) => fetchNow(f, true))), 2500), capped(heavy, 8000)]);
     const near = new IntersectionObserver((es) => es.forEach((e) => {
       if (!e.isIntersecting) return; near.unobserve(e.target);
       onScreen(e.target) ? fetchNow(e.target, true) : first.then(() => fetchNow(e.target));
