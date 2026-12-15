@@ -268,7 +268,10 @@ function setupScroll() {
   track.addEventListener('pointerenter', () => gsap.to(mq, { timeScale: dir * 0.15, duration: 0.4, overwrite: true }));
   track.addEventListener('pointerleave', () => gsap.to(mq, { timeScale: dir, duration: 0.6, overwrite: true }));
   ScrollTrigger.create({ trigger: '.reviews', start: 'top bottom', end: 'bottom top', onToggle: (st) => mq.paused(!st.isActive) });
-  gsap.from('.mq-track li', { y: 90, rotation: (i) => (i % 2 ? 3 : -3), opacity: 0, duration: 1.1, ease: 'expo.out', stagger: 0.06, scrollTrigger: { trigger: '.marquee', start: 'top 90%' } });
+  // fromTo, not from: a from() reads its end state off the page, and a refresh mid-entrance used to read the tilted
+  // start back as the end, leaving the cards tilted and pushed down out of the strip. Props are cleared after,
+  // so the CSS hover scale works.
+  gsap.fromTo('.mq-track li', { y: 90, rotation: (i) => (i % 2 ? 3 : -3), opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 1.1, ease: 'expo.out', stagger: 0.06, clearProps: 'transform,translate,rotate,scale,opacity', scrollTrigger: { trigger: '.marquee', start: 'top 90%', once: true } });
 
   // booking: each field's underline draws in turn
   document.querySelectorAll('.field').forEach((f) => { const l = document.createElement('span'); l.className = 'line-in'; f.append(l); });

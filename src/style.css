@@ -317,9 +317,12 @@ html.night .resto-floor{opacity:.3}
 /* ---------- reviews: one marquee ---------- */
 .reviews{position:relative;z-index:2;padding:clamp(96px,12vw,170px) 0;overflow:hidden}
 .reviews .title{padding:0 var(--gut)}
-.marquee{overflow:hidden;padding:40px 0;margin:-36px 0}
+.marquee{overflow:hidden;padding:48px 0 64px;margin:-44px 0 -60px}
 .mq-track{display:flex;gap:var(--gut);width:max-content;will-change:transform}
-.mq-track li{width:clamp(280px,30vw,440px);padding:28px;border-radius:var(--r-photo);background:var(--ground-2);display:flex;flex-direction:column;justify-content:space-between;gap:28px;transition:background-color .35s,transform .5s var(--ease)}
+.mq-track li{width:clamp(280px,30vw,440px);padding:28px;border-radius:var(--r-photo);background:var(--ground-2);display:flex;flex-direction:column;justify-content:space-between;gap:28px;position:relative;box-shadow:0 2px 4px rgba(20,24,22,.05),0 12px 26px -10px rgba(20,24,22,.2);transition:background-color .35s,scale .5s var(--ease),box-shadow .5s var(--ease)}
+/* the hover grows the card with the scale property, so it never fights the entrance tween's transform */
+@media (hover:hover){.mq-track li:hover{z-index:1;scale:1.04;box-shadow:0 3px 6px rgba(20,24,22,.06),0 20px 36px -12px rgba(20,24,22,.26)}}
+html.night .mq-track li{box-shadow:0 2px 4px rgba(0,0,0,.25),0 12px 26px -10px rgba(0,0,0,.55)}
 .mq-track li:hover{background:var(--amber);color:var(--amber-ink)}
 .mq-track li:hover strong{color:inherit}
 .mq-track .rv-ph{--ar:3/2;flex:none}
@@ -498,5 +501,5 @@ html.night .resto-floor{opacity:.3}
   .tyre{transform:none}
   .svc .row-in{clip-path:none}
   .hero-pin{height:auto}
-  .marquee{overflow-x:auto;padding:4px var(--gut) 12px}
+  .marquee{overflow-x:auto;padding:24px var(--gut) 44px}
 }
