@@ -137,3 +137,14 @@ export async function paintPlaceholder(f) {
 }
 
 export const hasPhoto = (slot) => !!manifest[slot];
+
+// fill a frame built outside setupFrames (the services photo that follows the pointer):
+// the real photo when there is one, otherwise the halftone placeholder
+export function fillFrame(f) {
+  const slot = f.dataset.slot, media = f.querySelector('.media');
+  if (!media || !manifest[slot]) return paintPlaceholder(f);
+  if (media.dataset.baked) return;
+  media.dataset.baked = '1';
+  media.append(buildPicture(f, slot));
+  return fetchNow(f, true);
+}

@@ -4,7 +4,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { roofScreenY } from './framing.js';
 import { reducedMotion, lowPower, fancyPointer, coarse, params } from './env.js';
-import { setupFrames, paintPlaceholder } from './media.js';
+import { setupFrames, fillFrame } from './media.js';
 import { odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
 import { grain, mottle, plate } from './texture.js';
 import { customScrollbar } from './scrollbar.js';
@@ -66,6 +66,8 @@ const sound = setupSound({ toggle: document.querySelector('.snd') });
 
 // ---- moving strips: clones must exist before the photo frames are set up ----------------------
 const tapes = setupTapes([...document.querySelectorAll('.tape')]);
+// the reviews marquee is cloned before the photo frames are set up, so the copies get their photos too
+if (!reducedMotion) { const t = document.querySelector('.mq-track'); [...t.children].forEach((li) => { const c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true'); t.append(c); }); }
 
 // ---- photos -------------------------------------------------------------------------------
 let heroGo; const heroReady = new Promise((r) => (heroGo = r));
@@ -79,7 +81,7 @@ const setBig = odometer(bigOdo);
 setBig(reducedMotion ? +bigOdo.dataset.value : 0);
 rollLabels([...document.querySelectorAll('.btn')]);
 tilt([...document.querySelectorAll('.tilt')]);
-followPhoto(document.querySelector('.svc'), document.querySelector('.follow'), paintPlaceholder);
+followPhoto(document.querySelector('.svc'), document.querySelector('.follow'), fillFrame);
 const setBA = beforeAfter(document.querySelector('.ba'));
 tyreTracks(document.querySelector('.tracks'), document.querySelector('.foot'));
 
@@ -236,7 +238,7 @@ function setupScroll() {
   });
 
   // shop: the photos drift at different speeds
-  [['.collage .c1', -6, 6], ['.collage .c2', 10, -10], ['.collage .c3', 14, -8], ['.resto-cols .r1', 12, -10], ['.resto-cols .r2', -8, 8]].forEach(([sel, a, b]) => {
+  [['.collage .c1', -6, 6], ['.collage .c2', 10, -10], ['.collage .c3', 14, -8], ['.collage .c5', -8, 8], ['.collage .c6', 8, -8], ['.collage .c7', 12, -10], ['.resto-cols .r1', 12, -10], ['.resto-cols .r2', -8, 8]].forEach(([sel, a, b]) => {
     const f = document.querySelector(sel); if (!f) return;
     gsap.fromTo(f.querySelector('.media') || f, { yPercent: a, scale: 1.16 }, { yPercent: b, scale: 1.16, ease: 'none', scrollTrigger: { trigger: f, start: 'top bottom', end: 'bottom top', scrub: true } });
   });
@@ -246,11 +248,11 @@ function setupScroll() {
   // restoration: the rust letters climb out of the ground
   gsap.fromTo(rustChars, { yPercent: 70, fontWeight: 200 }, { yPercent: 0, fontWeight: 900, ease: 'expo.out', duration: 1.4, stagger: 0.07, scrollTrigger: { trigger: '.giant', start: 'top 75%' } });
   once('.ba', 'top 70%', () => { const o = { v: 50 }; gsap.timeline().to(o, { v: 12, duration: 0.9, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }).to(o, { v: 88, duration: 1.3, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }).to(o, { v: 50, duration: 0.9, ease: 'power2.inOut', onUpdate: () => setBA(Math.round(o.v)) }); });
+  gsap.from('.journey-list li', { y: 70, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.07, scrollTrigger: { trigger: '.journey-list', start: 'top 85%' } });
   gsap.from('.resto-list li', { y: 40, opacity: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.resto-list', start: 'top 88%' } });
 
   // reviews: one marquee; scrolling speeds it up and scrolling back reverses it
   const track = document.querySelector('.mq-track');
-  [...track.children].forEach((li) => { const c = li.cloneNode(true); c.setAttribute('aria-hidden', 'true'); track.append(c); });
   const mq = gsap.to(track, { xPercent: -50, ease: 'none', duration: 46, repeat: -1 });
   mq.totalTime(46 * 100);
   let dir = 1;
