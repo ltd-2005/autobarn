@@ -288,6 +288,22 @@ async function loadModel(url, onProgress) {
   }
 }
 
+// A showroom to reflect in the restored car: a dark box with long bright softbox strips overhead and
+// tall panels at the sides, so the clear coat shows clean, sharp highlight lines.
+function showroom() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 24), new THREE.MeshBasicMaterial({ color: '#3d4247', side: THREE.BackSide }));
+  room.position.y = 4; env.add(room);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: '#6b7075' }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.9; env.add(floor);
+  const glow = (k) => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff').multiplyScalar(k), side: THREE.DoubleSide });
+  for (const z of [-3, -1, 1, 3]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.45), glow(9)); m.rotation.x = Math.PI / 2; m.position.set(0, 8.5, z); env.add(m); }
+  for (const x of [-11.5, 11.5]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.2), glow(5)); m.rotation.y = Math.PI / 2; m.position.set(x, 3, 0); env.add(m); }
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(10, 1.2), glow(4)); back.position.set(0, 5, -11.5); env.add(back);
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(14, 1.6), glow(3)); front.position.set(0, 4, 11.5); front.rotation.y = Math.PI; env.add(front);
+  return env;
+}
+
 // Factory new: the same model with its atlas repainted (scripts/make-new-car.mjs) and a clear-coated
 // physical material, so the paint is glossy, the chrome mirrors the studio and the glass is clean.
 async function restore(car, { base, mr, n }, studio) {
@@ -301,8 +317,8 @@ async function restore(car, { base, mr, n }, studio) {
     const old = o.material;
     if (!made.has(old)) made.set(old, new THREE.MeshPhysicalMaterial({
       map, roughnessMap: mrT, metalnessMap: mrT, normalMap: nT, roughness: 1, metalness: 1,
-      clearcoat: 1, clearcoatMap: mrT, clearcoatRoughness: 0.035,
-      envMap: studio, envMapIntensity: 0.85,
+      clearcoat: 1, clearcoatMap: mrT, clearcoatRoughness: 0.01,
+      envMap: studio, envMapIntensity: 1.25, specularIntensity: 1,
       transparent: old.transparent, opacity: old.transparent ? 0.42 : 1, side: old.side,
     }));
     o.material = made.get(old);
@@ -327,7 +343,8 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   scene.background = FOG; scene.fog = new THREE.Fog(FOG, 16, 46);
   const pmrem = new THREE.PMREMGenerator(renderer);
   // studio reflections for the car only: the room is lit by its own lamps
-  const studio = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  // (the footer's restored car gets a showroom of long softbox strips instead, for crisp highlight lines)
+  const studio = pmrem.fromScene(footer ? showroom() : new RoomEnvironment(), footer ? 0 : 0.04).texture;
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 
   // key: a warm spot straight over the platform, the only light that casts shadows
@@ -340,6 +357,17 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.38, 0.06, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff1da').multiplyScalar(2) }));
   fixture.position.set(0.6, CEIL - 0.03, 0.8); scene.add(fixture);
   const hemi = new THREE.HemisphereLight('#9fb4c6', '#4a453f', 0.75); hemi.layers.enable(CAR_LAYER); scene.add(hemi);
+  if (footer) {
+    // showroom: a brighter, whiter key, two cool rim lights behind the car to trace its edges and a
+    // low warm fill from the front, all aimed at the platform
+    key.color.set('#fff6ec'); key.intensity = 170; key.angle = 0.85; key.penumbra = 0.7;
+    renderer.toneMappingExposure = 1.12;
+    for (const [x, z, c, i] of [[-4.2, -3.6, '#d6e6ff', 70], [4.4, -3.4, '#d6e6ff', 70], [-2.5, 6.5, '#ffe2c2', 26]]) {
+      const l = new THREE.SpotLight(c, i, 16, 0.55, 0.8, 1.4);
+      l.position.set(x, CEIL - 0.1, z); l.target.position.set(0, 0.6, 0);
+      scene.add(l, l.target);
+    }
+  }
 
   // textures were baked in a worker while the page animated in
   const tex = await (garage || startGarage({ lowPower }));
@@ -392,7 +420,11 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   function aimCamera() {
     const cam = cameraFor(aspect, liftCurve(lift));
     // footer: aim lower, so the car rides in the top half, above the lettering
-    if (footer) { cam.position[1] += 0.35; cam.target[1] -= 1.9 * (1 - liftCurve(lift) * 0.5); }
+    if (footer) {
+      const narrow = Math.min(1, Math.max(0, (1.5 - aspect) / 1.0)); // phones: further back, so the car fits above the text
+      cam.position[1] += 0.35 + narrow * 0.6; cam.position[2] += narrow * 3.2;
+      cam.target[1] -= (1.9 + narrow * 1.2) * (1 - liftCurve(lift) * 0.5);
+    }
     camera.fov = cam.fov;
     camera.position.set(cam.position[0] + look.x * 0.4, cam.position[1] - look.y * 0.16, cam.position[2]);
     camera.lookAt(cam.target[0], cam.target[1], cam.target[2]);

@@ -467,7 +467,7 @@ html.night .resto-floor{opacity:.3}
   .stack{font-size:8.4vw}
   .stack .r2{padding-left:4vw}
   .tyre{display:none}
-  .sign{grid-column:1/-1;justify-self:start;margin-bottom:28px}
+  .sign{grid-column:1/-1;grid-row:4;justify-self:start;margin-top:8px} /* below the call line, so it never covers the car */
   .foot-cta{grid-column:1/-1}
   .tape .tw{font-size:40px}
   .tape .tp .ph{width:96px}
