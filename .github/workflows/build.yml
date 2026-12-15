@@ -13,4 +13,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # the photo encodes take minutes; reuse the ones whose originals haven't changed
+      - uses: actions/cache@v4
+        with:
+          path: public/images
+          key: photos-${{ hashFiles('photos/**', 'scripts/make-photos.mjs', 'src/photos.js') }}
+          restore-keys: photos-
       - run: npm run build

@@ -3,7 +3,7 @@
 // Both arrive through the same dot-screen reveal.
 import { PHOTOS, NUMBERS } from './photos.js';
 import manifest from './photos.manifest.json';
-import { reducedMotion, slowNet } from './env.js';
+import { reducedMotion, slowNet, saveData } from './env.js';
 import { bakeOff } from './bake.js';
 import { drawHalftone, halftoneSize } from './halftone.js';
 
@@ -38,21 +38,23 @@ function setSizes(frame, img) {
   const css = frame.offsetWidth || frame.parentElement?.offsetWidth || 400;
   const d = Math.min(2, devicePixelRatio || 1) / (devicePixelRatio || 1);
   const s = Math.round(css * d * (slowNet ? 1 / Math.min(2, devicePixelRatio || 1) : 1) * 0.9) + 'px';
-  img.previousElementSibling && (img.previousElementSibling.sizes = s); // <source> before <img>
-  img.sizes = s;
+  for (const el of img.parentElement.children) el.sizes = s; // the <source>s and the <img>
 }
 function buildPicture(frame, slot) {
   const m = manifest[slot];
   const pic = document.createElement('picture');
-  const src = document.createElement('source'); src.type = 'image/avif'; src.setAttribute('data-hold-srcset', srcset(slot, 'avif'));
-  const img = document.createElement('img');
+  const sources = ['avif', 'webp'].map((ext) => {
+    const el = document.createElement('source'); el.type = `image/${ext}`; el.setAttribute('data-hold-srcset', srcset(slot, ext));
+    return el;
+  });
+  const img = document.createElement('img'); // JPEG for the few browsers with neither AVIF nor WebP
   img.alt = PHOTOS[slot].alt; img.decoding = 'async'; img.loading = 'lazy';
-  img.setAttribute('data-hold-srcset', srcset(slot, 'webp'));
+  img.setAttribute('data-hold-srcset', srcset(slot, 'jpg'));
   const [rw, rh] = (m.ratio || PHOTOS[slot].ratio).split(/[:/]/).map(Number);
   img.width = m.w.at(-1); img.height = Math.round(m.w.at(-1) * rh / rw);
   const done = () => img.classList.add('ok');
   img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true });
-  pic.append(src, img);
+  pic.append(...sources, img);
   if (m.lqip) frame.querySelector('.media').style.backgroundImage = `url(${m.lqip})`;
   if (m.color) frame.style.backgroundColor = m.color;
   return pic;
@@ -65,9 +67,9 @@ function fetchNow(frame, high) {
   const img = frame.querySelector('img'); if (!img) return Promise.resolve();
   if (img._ahead) return img._ahead;
   setSizes(frame, img);
-  const src = img.previousElementSibling;
-  if (src?.hasAttribute('data-hold-srcset')) { src.srcset = src.getAttribute('data-hold-srcset'); src.removeAttribute('data-hold-srcset'); }
-  if (img.hasAttribute('data-hold-srcset')) { img.srcset = img.getAttribute('data-hold-srcset'); img.removeAttribute('data-hold-srcset'); }
+  for (const el of img.parentElement.children) {
+    if (el.hasAttribute('data-hold-srcset')) { el.srcset = el.getAttribute('data-hold-srcset'); el.removeAttribute('data-hold-srcset'); }
+  }
   img.fetchPriority = high ? 'high' : 'low'; img.loading = 'eager';
   return (img._ahead = settle(img));
 }
@@ -115,12 +117,14 @@ export function setupFrames({ heroReady }) {
       onScreen(e.target) ? fetchNow(e.target, true) : first.then(() => fetchNow(e.target));
     }), { rootMargin: '200% 0px' });
     real.forEach((f) => near.observe(f));
-    if (!slowNet) Promise.all([first, heroReady]).then(() => {
+    // then every other photo, nearest first, so they are decoded long before anyone scrolls to them.
+    // Slow connections still get them, one at a time; only Save-Data turns this off.
+    if (!saveData) Promise.all([first, heroReady]).then(() => {
       const go = () => {
         const mid = innerHeight / 2;
         const q = real.map((f) => { const r = f.getBoundingClientRect(); return { f, d: Math.abs(r.top + r.height / 2 - mid) }; }).sort((a, b) => a.d - b.d);
         const next = () => { const j = q.shift(); if (j) fetchNow(j.f).then(next, next); };
-        for (let k = 0; k < 3; k++) next();
+        for (let k = 0; k < (slowNet ? 1 : 4); k++) next();
       };
       const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 50);
       document.readyState === 'complete' ? idle(go) : addEventListener('load', () => idle(go), { once: true });
