@@ -369,12 +369,54 @@ html.night .resto-floor{opacity:.3}
 .foot .btn:hover,.foot .btn:focus-visible{background:#e9ebe6;color:#131614}
 .foot-bar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 24px;margin-top:clamp(36px,5vw,64px);padding-top:16px;border-top:1px solid var(--line);color:#a9b2ac;font-size:14px}
 .foot-bar a{text-decoration:none}.foot-bar a:hover{color:#e9ebe6;text-decoration:underline}
-/* the roller door: steel slats with a bottom rail, lifted by scroll */
-.door{position:absolute;inset:0;z-index:5;pointer-events:none;will-change:transform;
-  background:linear-gradient(180deg,rgba(255,255,255,.08) 0 1px,transparent 1px 0) 0 0/100% 46px,
-             linear-gradient(180deg,#59625c 0,#6d766f 40%,#4b534e 92%,#2b312d 100%) 0 0/100% 46px,#505852}
-.door-bar{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(#3a413c,#262b28);border-top:3px solid #8a938c}
-.door-bar::after{content:"";position:absolute;left:50%;top:9px;width:120px;height:9px;margin-left:-60px;border-radius:5px;background:var(--amber)}
+/* the roller door: ribbed steel slats in two guide rails, winding up into a coil box as you scroll.
+   All shading is hard-stop gradients and solid offsets; the wear sheet (--wear) is baked in door.js */
+.door{position:absolute;inset:0;z-index:5;pointer-events:none;--slat:44px;--slot:3px;--box:66px;--rail:20px;--steel-dk:#2a302c}
+.door-well{position:absolute;left:0;right:0;top:var(--box);bottom:0;overflow:hidden}
+.door-curtain{position:absolute;left:0;right:0;top:0;will-change:transform;background:rgba(8,10,9,.86)}
+.door-slats i{display:block;height:var(--slat);
+  background:
+    linear-gradient(rgba(70,54,36,calc(var(--d,0) * .28)),rgba(70,54,36,calc(var(--d,0) * .62))),
+    var(--wear,none) 0 calc(var(--i) * var(--slat) * -1)/var(--wear-size,auto) no-repeat,
+    linear-gradient(180deg,#1b201d 0 6%,#3d4540 6% 10%,#8e9891 10% 13%,#6b756e 13% 22%,#5d6760 22% 43%,#3c443f 43% 46%,#939d96 46% 49%,#6c766f 49% 60%,#5a635d 60% 82%,#4a524d 82% 92%,#2a302c 92% 100%)}
+.door-bar{position:relative;height:calc(var(--slat) * .95);
+  background:linear-gradient(180deg,#1f2421 0 3px,#c3cac5 3px 5px,#99a29b 5px 34%,#79827c 34% 66%,#59625c 66% calc(100% - 8px),#0f1210 calc(100% - 8px) calc(100% - 2px),#262b28 calc(100% - 2px))}
+.door-stripe{position:absolute;left:0;right:0;top:38%;height:7px;opacity:.85;
+  background:repeating-linear-gradient(-45deg,var(--amber) 0 9px,#161a17 9px 18px);border-top:1px solid #1f2421;border-bottom:1px solid #1f2421}
+.door-plate{position:absolute;left:18%;top:7px;padding:3px 12px;border-radius:2px;background:#b3bbb5;color:#2a302c;border:1px solid #2a302c;box-shadow:0 2px 0 rgba(0,0,0,.4);
+  font:600 9px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;
+  background-image:radial-gradient(circle at 5px 50%,#5d6660 0 1.5px,transparent 2px),radial-gradient(circle at calc(100% - 5px) 50%,#5d6660 0 1.5px,transparent 2px)}
+.door-handle{position:absolute;left:50%;top:6px;width:120px;height:8px;margin-left:-60px;border-radius:4px;
+  background:linear-gradient(180deg,#eef1ef 0 25%,#aeb6b0 25% 60%,#6b746e 60%);border:1px solid #1f2421;box-shadow:0 4px 0 rgba(0,0,0,.45)}
+.door-handle::before,.door-handle::after{content:"";position:absolute;top:-4px;width:12px;height:16px;border-radius:2px;background:linear-gradient(90deg,#4c544f,#8c958e 40%,#4c544f);border:1px solid #1f2421}
+.door-handle::before{left:6px}.door-handle::after{right:6px}
+.door-lock{position:absolute;left:72%;top:5px;width:18px;height:18px;border-radius:50%;border:1px solid #1f2421;box-shadow:0 2px 0 rgba(0,0,0,.45);
+  background:radial-gradient(circle,#3a413c 0 38%,#d9dedb 38% 52%,#8d968f 52% 70%,#c3cac5 70%)}
+.door-lock::after{content:"";position:absolute;left:50%;top:50%;width:2px;height:7px;margin:-3.5px 0 0 -1px;border-radius:1px;background:#0f1210}
+.door-rail{position:absolute;top:var(--box);bottom:0;width:var(--rail);
+  background:
+    radial-gradient(circle at 30% 50%,#b3bbb5 0 2px,#1f2421 2px 3px,transparent 3.5px) 0 60px/100% 190px repeat-y,
+    linear-gradient(90deg,#1f2421 0 2px,#9aa39c 2px 4px,#6b746e 4px 42%,#262b28 42% 48%,#121512 48% 78%,#4b534e 78% 88%,#1f2421 88%)}
+.door-rail.l{left:0}.door-rail.r{right:0;transform:scaleX(-1)}
+.door-box{position:absolute;left:0;right:0;top:0;height:var(--box);box-shadow:0 5px 0 rgba(0,0,0,.32);
+  background:
+    radial-gradient(circle,#b3bbb5 0 2px,#1f2421 2px 3px,transparent 3.5px) 70px 8px/160px 10px repeat-x,
+    repeating-linear-gradient(90deg,#141714 0 2px,#2f3531 2px 3px) 0 100%/100% 9px no-repeat,
+    linear-gradient(180deg,#1f2421 0 2px,#a6afa8 2px 4px,#7a847d 4px 26%,#5a635d 26% 28%,#909a93 28% 31%,#68726b 31% 64%,#535c56 64% 86%,#3a413c 86%)}
+.door-end{position:absolute;top:0;width:calc(var(--rail) + 30px);height:calc(var(--box) + 8px);display:grid;place-items:center;border:2px solid #1f2421;
+  background:linear-gradient(90deg,#3e4641,#6d776f 30%,#59625c 70%,#3a413c);box-shadow:0 5px 0 rgba(0,0,0,.32)}
+.door-end.l{left:0;border-left:0}.door-end.r{right:0;border-right:0}
+.door-hub{position:relative;width:calc(var(--box) * .52);height:calc(var(--box) * .52);border-radius:50%;border:2px solid #1f2421;
+  background:radial-gradient(circle,#1b1f1c 0 16%,#c3cac5 16% 24%,#79827c 24% 62%,#4b534e 62%)}
+.door-hub::before{content:"";position:absolute;left:8%;right:8%;top:50%;height:3px;margin-top:-1.5px;background:#2a302c}
+.door-hub::after{content:"";position:absolute;left:50%;top:12%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#d9dedb;border:1px solid #1f2421}
+@media (max-width:600px){
+  .door{--slat:34px;--slot:2px;--box:50px;--rail:12px}
+  .door-plate{display:none}
+  .door-handle{width:84px;margin-left:-42px}
+  .door-end{width:calc(var(--rail) + 20px)}
+  .door-box{background-position:40px 6px,0 100%,0 0;background-size:110px 10px,100% 9px,auto}
+}
 .no-door .door{display:none}
 
 /* ---------- tablets ---------- */
