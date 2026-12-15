@@ -288,13 +288,36 @@ async function loadModel(url, onProgress) {
   }
 }
 
+// Factory new: the same model with its atlas repainted (scripts/make-new-car.mjs) and a clear-coated
+// physical material, so the paint is glossy, the chrome mirrors the studio and the glass is clean.
+async function restore(car, { base, mr, n }, studio) {
+  const L = new THREE.TextureLoader();
+  const [map, mrT, nT] = await Promise.all([base, mr, n].map((u) => L.loadAsync(u)));
+  for (const t of [map, mrT, nT]) { t.flipY = false; t.anisotropy = 8; }
+  map.colorSpace = THREE.SRGBColorSpace;
+  const made = new Map();
+  car.traverse((o) => {
+    if (!o.isMesh) return;
+    const old = o.material;
+    if (!made.has(old)) made.set(old, new THREE.MeshPhysicalMaterial({
+      map, roughnessMap: mrT, metalnessMap: mrT, normalMap: nT, roughness: 1, metalness: 1,
+      clearcoat: 1, clearcoatMap: mrT, clearcoatRoughness: 0.035,
+      envMap: studio, envMapIntensity: 0.85,
+      transparent: old.transparent, opacity: old.transparent ? 0.42 : 1, side: old.side,
+    }));
+    o.material = made.get(old);
+  });
+}
+
 // Two layers, so the HTML headline can sit between the room and the car: each frame the room (with
 // the car, for its shadow and contact) is drawn and copied to the back canvas, then the car alone is
 // drawn on the transparent front canvas, hidden where the floor is in front of it (the pit edge).
 const CAR_LAYER = 1;
-export async function createHero(canvas, { backCanvas, reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage }) {
+// The footer uses the same scene in reverse (footer: true): the platform starts down in the pit and
+// rises as you scroll, carrying the car restored to factory new (newCar: repainted texture set).
+export async function createHero(canvas, { backCanvas = null, reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage, footer = false, newCar = null }) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: true, antialias: !lowPower, powerPreference: 'high-performance' });
-  const bctx = backCanvas.getContext('2d', { alpha: false });
+  const bctx = backCanvas?.getContext('2d', { alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
@@ -331,18 +354,19 @@ export async function createHero(canvas, { backCanvas, reducedMotion, onProgress
   const gltf = await loadModel(modelUrl, onProgress);
   const car = gltf.scene.getObjectByName('Car');
   const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((n) => car.getObjectByName(n));
-  car.traverse((o) => { o.layers.enable(CAR_LAYER); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMap = studio; o.material.envMapIntensity = 0.4; if (o.material.map) o.material.map.anisotropy = 8; } });
+  if (newCar) await restore(car, newCar, studio);
+  car.traverse((o) => { o.layers.enable(CAR_LAYER); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMap = studio; if (!newCar) o.material.envMapIntensity = 0.4; if (o.material.map) o.material.map.anisotropy = 8; } });
   const base = new THREE.Group(), body = new THREE.Group();
   base.rotation.y = HEADING; base.add(contactBlob(), body); body.add(car); platform.add(base);
 
-  let drive = reducedMotion ? parkedDrive() : new Drive();
-  let lift = 0, liftTarget = 0;
+  let drive = reducedMotion || footer ? parkedDrive() : new Drive();
+  let lift = footer && !reducedMotion ? 1 : 0, liftTarget = lift;
 
   function pose() {
     base.position.x = drive.x;
     body.rotation.x = -drive.P;           // P > 0 is nose up
         for (const w of wheels) w.rotation.x = drive.spin;
-    platform.rotation.y = drive.turn;
+    platform.rotation.y = drive.turn - (footer ? lift * 1.1 : 0); // in the footer the turntable turns as it rises
     platform.position.y = -DEPTH * lift;
     key.target.position.y = -DEPTH * lift * 0.6;
   }
@@ -350,6 +374,7 @@ export async function createHero(canvas, { backCanvas, reducedMotion, onProgress
   const look = { x: 0, y: 0, tx: 0, ty: 0 };
   let aspect = 1;
   function draw() {
+    if (!bctx) { scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true; renderer.render(scene, camera); return; }
     scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true;
     renderer.render(scene, camera);
     bctx.drawImage(canvas, 0, 0);
@@ -359,13 +384,15 @@ export async function createHero(canvas, { backCanvas, reducedMotion, onProgress
   function frameCamera() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
     renderer.setSize(w, h, false);
-    backCanvas.width = canvas.width; backCanvas.height = canvas.height;
+    if (backCanvas) { backCanvas.width = canvas.width; backCanvas.height = canvas.height; }
     aspect = w / h; camera.aspect = aspect;
     aimCamera();
   }
   // cursor parallax: the camera drifts a few centimetres with the pointer, the target stays put
   function aimCamera() {
     const cam = cameraFor(aspect, liftCurve(lift));
+    // footer: aim lower, so the car rides in the top half, above the lettering
+    if (footer) { cam.position[1] += 0.35; cam.target[1] -= 1.9 * (1 - liftCurve(lift) * 0.5); }
     camera.fov = cam.fov;
     camera.position.set(cam.position[0] + look.x * 0.4, cam.position[1] - look.y * 0.16, cam.position[2]);
     camera.lookAt(cam.target[0], cam.target[1], cam.target[2]);
@@ -401,16 +428,16 @@ export async function createHero(canvas, { backCanvas, reducedMotion, onProgress
   const wake = () => { running = true; if (!raf && visible) { last = performance.now(); raf = requestAnimationFrame(tick); } };
 
   const api = {
-    // 0..1 as the hero scrolls away: the platform sinks over the first 62%, before the dissolve
     setScroll(p) {
-      const t = Math.min(1, Math.max(0, p / 0.62));
+      // hero: the platform sinks over the first 62%, before the dissolve; footer: it rises the whole way
+      const t = footer ? 1 - Math.min(1, Math.max(0, p)) : Math.min(1, Math.max(0, p / 0.62));
       if (Math.abs(t - liftTarget) < 1e-5) return;
       liftTarget = t;
       if (reducedMotion) { lift = t; pose(); aimCamera(); draw(); return; }
       wake();
     },
     play() {
-      if (reducedMotion) return;
+      if (reducedMotion || footer) return;
       drive.reset(); simOn = true; done = false; acc = 0; wake();
     },
     resize() { frameCamera(); draw(); },
@@ -424,7 +451,7 @@ export async function createHero(canvas, { backCanvas, reducedMotion, onProgress
     },
     renderNow() { draw(); },
     debugSeek(t, l = 0) { // for screenshots: simulate to time t, sink the platform to l (0..1) and render
-      drive = new Drive(); running = false; if (raf) cancelAnimationFrame(raf), raf = 0;
+      drive = footer ? parkedDrive() : new Drive(); running = false; if (raf) cancelAnimationFrame(raf), raf = 0;
       for (let i = 0, n = Math.round(t / STEP); i < n; i++) drive.step(STEP);
       lift = liftTarget = l; pose(); aimCamera(); draw();
     },

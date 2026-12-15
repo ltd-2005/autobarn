@@ -11,7 +11,6 @@ import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
 import { startGarage } from './garage-tex.js';
 import { setupSound } from './sound.js';
-import { setupDoor } from './door.js';
 
 gsap.registerPlugin(ScrollTrigger);
 ScrollTrigger.config({ ignoreMobileResize: true });
@@ -106,7 +105,7 @@ fontsReady.then(() => {
 });
 const textReady = fontsReady.then(() => new Promise((r) => setTimeout(r, reducedMotion ? 0 : repeat ? 900 : 1700)));
 
-let hero3d = null, heroP = 0, lenis = null, footLive = false;
+let hero3d = null, heroP = 0, lenis = null, footLive = false, foot3d = null, footP = 0;
 const sbar = customScrollbar({ scrollTo: (y, immediate) => (lenis ? lenis.scrollTo(y, { immediate, force: true, duration: 0.9 }) : window.scrollTo({ top: y, behavior: immediate ? 'instant' : 'smooth' })) });
 
 // ---- pointer: one cached position, applied once per frame -------------------------------------
@@ -196,11 +195,14 @@ function setupScroll() {
   ScrollTrigger.create({ trigger: resto, endTrigger: '.tape-2', start: 'top 55%', end: 'bottom 45%', onToggle: (st) => root.classList.toggle('night', st.isActive) });
 
   const foot = document.querySelector('.foot');
-  ScrollTrigger.create({ trigger: foot, start: 'top bottom', end: 'bottom top', onToggle: (st) => { footLive = st.isActive; foot.classList.toggle('live', st.isActive); } });
+  ScrollTrigger.create({ trigger: foot, start: 'top bottom', end: 'bottom top', onToggle: (st) => { footLive = st.isActive; foot.classList.toggle('live', st.isActive); foot3d?.setVisible(st.isActive && !document.hidden); } });
+  // the lift rises out of the pit as the footer comes up, carrying the restored car
+  ScrollTrigger.create({ trigger: foot, start: 'top bottom', end: 'bottom bottom', onUpdate: (st) => { footP = st.progress; foot3d?.setScroll(footP); foot.classList.toggle('open', footP > 0.55); } });
+  startFooter(foot);
 
   if (reducedMotion) {
     document.querySelectorAll('.kin').forEach((el) => el.classList.add('in', 'done'));
-    foot.classList.add('open', 'no-door');
+    foot.classList.add('open');
     return;
   }
 
@@ -210,16 +212,6 @@ function setupScroll() {
   });
   lenis?.on('scroll', (l) => tapes.forEach((t) => t.speed(l.velocity, l.direction)));
 
-  // the footer is shut behind a roller door that lifts as you scroll down to it
-  setupDoor(foot, { lowPower }).tween({ trigger: foot, start: 'top 92%', end: 'top 14%', scrub: 0.6, onUpdate: (st) => foot.classList.toggle('open', st.progress > 0.55) });
-  // the dusk photo leans away from the pointer and sinks slower than the page
-  const fp = foot.querySelector('.foot-photo');
-  gsap.fromTo(fp, { yPercent: -5 }, { yPercent: 4, ease: 'none', scrollTrigger: { trigger: foot, start: 'top bottom', end: 'bottom bottom', scrub: true } });
-  if (fancyPointer) {
-    const px = gsap.quickTo(fp, 'x', { duration: 1.2, ease: 'power3' }), py = gsap.quickTo(fp, 'y', { duration: 1.2, ease: 'power3' });
-    foot.addEventListener('pointermove', (e) => { px((e.clientX / innerWidth - 0.5) * -36); py((e.clientY / innerHeight - 0.5) * -22); }, { passive: true });
-    foot.addEventListener('pointerleave', () => { px(0); py(0); });
-  }
   // the concrete mottle sinks a little slower than the page
   gsap.fromTo(mottleEl, { y: 0 }, { y: () => -innerHeight * 0.18, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: true, invalidateOnRefresh: true } });
   // the stained floor drifts behind the dark band
@@ -347,6 +339,30 @@ async function start() {
   if (heroP > 0.005) hero3d.setScroll(heroP);
 }
 start();
+
+// ---- footer: the same garage, the lift coming back up with the car restored ------------------------
+// built only once the footer is within a screen and a half, so it costs nothing at the top of the page
+function startFooter(foot) {
+  const cv = foot.querySelector('.foot-stage');
+  if (!webglOk()) { cv.hidden = true; return; }
+  const io = new IntersectionObserver(async ([e]) => {
+    if (!e.isIntersecting) return;
+    io.disconnect();
+    try {
+      const { createHero } = await import('./scene.js');
+      const model = (n) => new URL(n, MODEL_URL).href;
+      foot3d = await createHero(cv, { footer: true, reducedMotion, lowPower, coarse, garage: startGarage({ lowPower }), modelUrl: MODEL_URL,
+        newCar: { base: model('car-new.webp'), mr: model('car-new-mr.webp'), n: model('car-new-n.webp') } });
+    } catch (err) { console.error('Footer 3D failed', err); cv.hidden = true; return; }
+    cv.classList.add('ready');
+    addEventListener('resize', () => foot3d.resize(), { passive: true });
+    document.addEventListener('visibilitychange', () => foot3d.setVisible(footLive && !document.hidden));
+    foot3d.setVisible(footLive);
+    foot3d.setScroll(reducedMotion ? 1 : footP);
+    window.__foot = foot3d;
+  }, { rootMargin: '150% 0px' });
+  io.observe(foot);
+}
 
 // ---- booking form ---------------------------------------------------------------------------
 const form = document.querySelector('.form');
