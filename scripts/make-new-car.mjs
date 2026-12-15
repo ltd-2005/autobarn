@@ -62,6 +62,39 @@ for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     if (g > a * 0.42) fixed[p] = 3; else if (c > a * 0.55 && !inSides(x, y)) fixed[p] = 2;
   }
 }
+// 2c. side windows and windscreen: fill the dirt holes in each pane. Along every row and column,
+//     a run of non-glass between two glass pixels becomes glass unless it crosses chrome (a frame)
+// one box per pane (x0, x1, y0, y1 in the 2048 atlas) so a fill never bridges two panes
+const ZONES = [[60, 358, 1190, 1305], [366, 640, 1190, 1305], [646, 725, 1190, 1305], [74, 156, 1335, 1445],
+  [160, 434, 1335, 1445], [436, 715, 1335, 1445], [0, 528, 1450, 1645], [1200, 1420, 30, 600]];
+{
+  const run = (idx) => { // idx: the pixel indices of one row or column, in order
+    let last = -1;
+    for (let k = 0; k < idx.length; k++) {
+      const c = fixed[idx[k]];
+      if (c === 2) last = -1;
+      else if (c === 3) { if (last >= 0 && k - last > 1 && k - last < 240) for (let j = last + 1; j < k; j++) fixed[idx[j]] = 3; last = k; }
+    }
+  };
+  for (const [x0, x1, y0, y1] of ZONES) for (let pass = 0; pass < 2; pass++) {
+    for (let y = y0; y < y1; y++) run(Array.from({ length: x1 - x0 }, (_, k) => y * S + x0 + k));
+    for (let x = x0; x < x1; x++) run(Array.from({ length: y1 - y0 }, (_, k) => (y0 + k) * S + x));
+  }
+}
+// 2d. side panels: rust edges came out as dark wiggles along the sills. Only the door gaps are kept
+//     there (dark pixels with a mostly vertical run around them); the grey rocker band under the
+//     rear doors and quarters becomes body paint so the lower body is one clean colour
+{
+  for (let y = 580; y < 1160; y++) for (let x = 0; x < 1800; x++) {
+    const p = y * S + x;
+    if (fixed[p] === 0) { let run = 0; for (let d = -8; d <= 8; d++) for (let e = -1; e <= 1; e++) run += fixed[(y + d) * S + x + e] === 0; if (run < 14) fixed[p] = 1; }
+    else if (fixed[p] === 2 && y > 890 && y < 940 && x > 540) fixed[p] = 1;
+  }
+  // grey blobs on the side panels (wheel-arch lips, scuffed sills) read as white patches on the
+  // lower body; boxes in the 2048 atlas (x0, x1, y0, y1) where chrome becomes paint
+  const BLOBS = [[240, 360, 747, 807], [0, 100, 840, 900], [407, 553, 1113, 1170], [1460, 1647, 1013, 1087], [1240, 1507, 855, 895]];
+  for (const [x0, x1, y0, y1] of BLOBS) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (fixed[y * S + x] === 2) fixed[y * S + x] = 1;
+}
 // 3. repaint
 for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
   const p = y * S + x, i = p * 3, c = fixed[p];

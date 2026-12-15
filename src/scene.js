@@ -305,7 +305,7 @@ function showroom() {
   const env = new THREE.Scene();
   const room = new THREE.Mesh(new THREE.BoxGeometry(24, 10, 24), new THREE.MeshBasicMaterial({ color: '#3d4247', side: THREE.BackSide }));
   room.position.y = 4; env.add(room);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: '#6b7075' }));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshBasicMaterial({ color: '#33373b' }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.9; env.add(floor);
   const glow = (k) => new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffffff').multiplyScalar(k), side: THREE.DoubleSide });
   for (const z of [-3, -1, 1, 3]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(9, 0.45), glow(9)); m.rotation.x = Math.PI / 2; m.position.set(0, 8.5, z); env.add(m); }
