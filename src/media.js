@@ -74,6 +74,9 @@ function fetchNow(frame, high) {
   return (img._ahead = settle(img));
 }
 
+// the dot screen's visible part: 0.67s where CSS linear() easing exists (style.css), else the full 1.4s curve
+const SCREEN_MS = typeof CSS !== 'undefined' && CSS.supports?.('transition-timing-function', 'linear(0, 1)') ? 720 : 1500;
+
 // ---- frames ----------------------------------------------------------------------------
 export function setupFrames({ heroReady }) {
   const frames = [...document.querySelectorAll('.ph[data-slot]')];
@@ -103,7 +106,7 @@ export function setupFrames({ heroReady }) {
   const screenIO = new IntersectionObserver((es) => es.forEach((e) => {
     if (!e.isIntersecting) return; screenIO.unobserve(e.target);
     const f = e.target; f.classList.add('on');
-    setTimeout(() => f.classList.add('screened'), 1500);
+    setTimeout(() => f.classList.add('screened'), SCREEN_MS);
   }), { threshold: 0.25 });
   frames.filter((f) => f.classList.contains('screen')).forEach((f) => screenIO.observe(f));
 
