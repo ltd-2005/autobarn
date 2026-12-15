@@ -49,18 +49,31 @@ for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
   const dn = dark[p] ? boxSum(darkI, x, y, 3)[0] : 0;
   fixed[p] = chromeC[p] || chrome[p] ? 2 : glassC[p] && !inRoof(x, y) ? 3 : dn > 12 && !(inSides(x, y) && dn > 30) ? 0 : 1;
 }
+// 2b. paint islands left inside chrome (old rust on a bumper) or inside glass (dirt on a window)
+//     take the surrounding material, judged over a wider 25 x 25 window
+{
+  const isC = new Uint8Array(N), isG = new Uint8Array(N);
+  for (let p = 0; p < N; p++) { isC[p] = fixed[p] === 2; isG[p] = fixed[p] === 3; }
+  const IC = integral(isC), IG = integral(isG);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const p = y * S + x;
+    if (fixed[p] !== 1 || inRoof(x, y)) continue;
+    const [c, a] = boxSum(IC, x, y, 12), [g] = boxSum(IG, x, y, 12);
+    if (g > a * 0.42) fixed[p] = 3; else if (c > a * 0.55 && !inSides(x, y)) fixed[p] = 2;
+  }
+}
 // 3. repaint
 for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
   const p = y * S + x, i = p * 3, c = fixed[p];
   const r = base[i] / 255, g = base[i + 1] / 255, b = base[i + 2] / 255;
   const v = Math.max(r, g, b), mn = Math.min(r, g, b), sat = v ? (v - mn) / v : 0, lum = 0.3 * r + 0.59 * g + 0.11 * b;
   let col, Ro = mr[i + 1] / 255, M = mr[i + 2] / 255, cc = 0, flat = true;
-  if (c === 2) { const k = 0.84 + 0.16 * Math.min(1, lum * 1.4); col = CHROME.map((q) => q * k); Ro = 0.08; M = 1; }
+  if (c === 2) { const k = 0.84 + 0.16 * Math.min(1, lum * 1.4); col = CHROME.map((q) => q * k); Ro = 0.035; M = 1; }
   else if (c === 3) { col = GLASS; Ro = 0.03; M = 0; cc = 1; }
   else if (c === 1 && !inRoof(x, y) && !inSides(x, y) && sat < 0.2 && v < 0.5) { col = [base[i] * 0.8, base[i + 1] * 0.8, base[i + 2] * 0.8]; flat = false; }
   else if (c === 0) { col = [base[i] * 0.85, base[i + 1] * 0.85, base[i + 2] * 0.85]; flat = false; }
-  else if (inRoof(x, y) || (sat < 0.1 && v > 0.66)) { col = CREAM; Ro = 0.2; M = 0; cc = 1; }
-  else { col = RED; Ro = 0.24; M = 0; cc = 1; }
+  else if (inRoof(x, y) || (sat < 0.1 && v > 0.66)) { col = CREAM; Ro = 0.12; M = 0; cc = 1; }
+  else { col = RED; Ro = 0.14; M = 0; cc = 1; }
   outB[i] = col[0]; outB[i + 1] = col[1]; outB[i + 2] = col[2];
   outM[i] = cc * 255; outM[i + 1] = Ro * 255; outM[i + 2] = M * 255;
   if (flat) { outN[i] = 128; outN[i + 1] = 128; outN[i + 2] = 255; } else { outN[i] = nrm[i]; outN[i + 1] = nrm[i + 1]; outN[i + 2] = nrm[i + 2]; }
