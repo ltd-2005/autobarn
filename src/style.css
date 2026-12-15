@@ -15,7 +15,7 @@
   --ground:#e6e8e3; --ground-2:#d9ddd6; --ground-3:#cdd2ca; --ink:#131614; --ink-2:#4a524d; --line:rgba(19,22,20,.14);
   --amber:#f2a516; --amber-ink:#131614; --pit:#111513; --pit-2:#1a201c; --pit-ink:#e9ebe6; --pit-ink-2:#9ba49e; --pit-line:rgba(233,235,230,.14);
   --focus:#131614; --err:#a3261b; --hi:#8f4f00; --btn-shadow:#131614;
-  --sky-top:#93bdd2; --sky-mid:#cddde1; --haze:#e9d8bf;
+  --sky-top:#5a6f81; --sky-mid:#a5a8ad; --haze:#a7a9aa; /* sampled from public/sky.webp at 0%, 70%, 100% of its height */
   --sans:"Archivo","Helvetica Neue",Arial,sans-serif; --mono:"Geist Mono",ui-monospace,Menlo,monospace; --display:var(--mono);
   --gut:clamp(16px,2.4vw,36px); --r-photo:6px;
   --ease:cubic-bezier(.2,.75,.1,1); --ease-io:cubic-bezier(.65,0,.35,1);
@@ -137,9 +137,10 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
 .hero{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;isolation:isolate;color:#131614;
   -webkit-mask-size:var(--mask-w,120px) 300%;mask-size:var(--mask-w,120px) 300%;-webkit-mask-repeat:repeat-x;mask-repeat:repeat-x;-webkit-mask-position:0 0;mask-position:0 0}
 .hero.dissolving{-webkit-mask-image:var(--mask);mask-image:var(--mask)}
-.sky{position:absolute;inset:-4%;z-index:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 42%,var(--haze) 70%,var(--haze) 100%);will-change:transform}
-.clouds{position:absolute;left:-6%;right:-6%;top:0;height:62%;background:center top/cover no-repeat;opacity:0;transition:opacity 1.6s ease}
+.sky{position:absolute;inset:-4%;z-index:0;background:linear-gradient(180deg,var(--sky-top) 0%,var(--sky-mid) 35%,var(--haze) 50%,var(--haze) 100%);will-change:transform}
+.clouds{position:absolute;left:-8%;right:-8%;top:0;height:50%;background:30% 100%/cover no-repeat;opacity:0;transition:opacity 1.2s ease;animation:drift 140s ease-in-out infinite alternate}
 .clouds.on{opacity:1}
+@keyframes drift{from{transform:translate3d(-4%,0,0)}to{transform:translate3d(4%,0,0)}}
 .sun{position:absolute;left:4%;top:44%;width:46%;aspect-ratio:1.6;background:radial-gradient(closest-side,rgba(255,238,205,.95),rgba(255,236,200,0));will-change:transform}
 .headline{position:absolute;z-index:1;left:var(--gut);right:var(--gut);top:16vh;margin:0;
   font:760 clamp(64px,15.4vw,300px)/.86 var(--display);letter-spacing:-.06em;text-transform:uppercase;will-change:transform}
@@ -512,6 +513,7 @@ html.night .resto-floor{opacity:.3}
   .hero-foot>*,.kin .kw>span,.statement .ln>span,.tyre,.stage,.ph .media img{transition:none!important}
   .statement .ln>span{transform:none}
   .door{display:none}
+  .clouds{animation:none}
   .foot-photo .ph .media{animation:none}
   .tape{overflow-x:auto}
   .kin .kw>span{transform:none;font-weight:700}
