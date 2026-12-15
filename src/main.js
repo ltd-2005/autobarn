@@ -46,7 +46,7 @@ function placeHeadline() {
   const w = hero.clientWidth, h = hero.clientHeight;
   const lines = headline.querySelectorAll('.line');
   const last = lines[lines.length - 1].getBoundingClientRect().height;
-  const top = roofScreenY(w, h) - headline.offsetHeight + last * (w / h < 1 ? 0.3 : 0.52);
+  const top = roofScreenY(w, h) - headline.offsetHeight + last * (w / h < 1 ? 0.39 : 0.45);
   headline.style.top = Math.max(bar.offsetHeight + 8, top) + 'px';
 }
 placeHeadline();
