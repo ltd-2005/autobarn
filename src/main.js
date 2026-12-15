@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { roofScreenY } from './framing.js';
 import { reducedMotion, lowPower, fancyPointer, coarse, params } from './env.js';
 import { setupFrames, paintPlaceholder } from './media.js';
-import { bakeClouds, odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
+import { odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
 import { grain, mottle, plate } from './texture.js';
 import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
@@ -100,8 +100,12 @@ fontsReady.then(() => {
   }
   setupScroll();
   heroGo();
-  // clouds are baked off the critical path, then fade in
-  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => bakeClouds(lowPower ? 640 : 1200, lowPower ? 250 : 460).then((u) => { const c = document.createElement('div'); c.className = 'clouds'; c.style.backgroundImage = `url(${u})`; sky.append(c); requestAnimationFrame(() => c.classList.add('on')); }, () => {}), { timeout: 1500 });
+  // the photo sky loads after the headline is in, decodes off the main thread, then fades in over the gradient
+  (window.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => {
+    const img = new Image();
+    img.src = new URL(lowPower || coarse ? './sky-s.webp' : './sky.webp', document.baseURI).href;
+    img.decode().then(() => { const c = document.createElement('div'); c.className = 'clouds'; c.style.backgroundImage = `url(${img.src})`; sky.prepend(c); requestAnimationFrame(() => c.classList.add('on')); }, () => {});
+  }, { timeout: 1500 });
 });
 const textReady = fontsReady.then(() => new Promise((r) => setTimeout(r, reducedMotion ? 0 : repeat ? 900 : 1700)));
 

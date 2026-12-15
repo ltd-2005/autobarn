@@ -8,7 +8,7 @@ import { cameraFor } from './framing.js';
 import { mountains, trees, flowers, foliage } from './landscape.js';
 import { startWorld } from './world.js';
 
-const HAZE = new THREE.Color('#e9d8bf'); // must match --haze in CSS (horizon colour)
+const HAZE = new THREE.Color('#a7a9aa'); // must match --haze in CSS (horizon colour)
 const STEP = 1 / 240;
 
 // hand the main thread back between build steps, so the intro keeps animating while the hill goes up

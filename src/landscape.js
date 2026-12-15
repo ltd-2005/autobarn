@@ -37,9 +37,9 @@ function rangeMaterial(normalMap, uvScale) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 uSkyTop, uSkyMid, uHaze;\nuniform float uH;\nvarying float vAir;')
       .replace('#include <dithering_fragment>', `
-        // .sky: inset -4%, gradient top 0%, mid 42%, haze 70%
+        // .sky: inset -4%, gradient top 0%, mid 35%, haze 50%
         float t = clamp(((1.0 - gl_FragCoord.y / uH) + 0.04) / 1.08, 0.0, 1.0);
-        vec3 bg = t < 0.42 ? mix(uSkyTop, uSkyMid, t / 0.42) : mix(uSkyMid, uHaze, clamp((t - 0.42) / 0.28, 0.0, 1.0));
+        vec3 bg = t < 0.35 ? mix(uSkyTop, uSkyMid, t / 0.35) : mix(uSkyMid, uHaze, clamp((t - 0.35) / 0.15, 0.0, 1.0));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, bg, vAir);
         #include <dithering_fragment>`);
   };
@@ -72,7 +72,7 @@ const treeShader = (m) => {
       .replace('#include <common>', '#include <common>\nuniform vec3 uSkyTop, uSkyMid, uHaze;\nuniform float uH;\nvarying float vAir;')
       .replace('#include <dithering_fragment>', `
         float t = clamp(((1.0 - gl_FragCoord.y / uH) + 0.04) / 1.08, 0.0, 1.0);
-        vec3 bg = t < 0.42 ? mix(uSkyTop, uSkyMid, t / 0.42) : mix(uSkyMid, uHaze, clamp((t - 0.42) / 0.28, 0.0, 1.0));
+        vec3 bg = t < 0.35 ? mix(uSkyTop, uSkyMid, t / 0.35) : mix(uSkyMid, uHaze, clamp((t - 0.35) / 0.15, 0.0, 1.0));
         gl_FragColor.rgb = mix(gl_FragColor.rgb, bg, vAir);
         #include <dithering_fragment>`);
   };
