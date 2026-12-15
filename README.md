@@ -1,8 +1,6 @@
-Live: https://autobarn-chi.vercel.app
-
-Also on GitHub Pages: https://ltd-2005.github.io/autobarn/
-
 # Hillside Garage
+
+Live: https://ltd-2005.github.io/hillside-garage/
 
 Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of Quarry Road in Wexley, Vermont. The shop, its people, address and phone number are fictional (the phone number is in the 555-01xx range kept for fiction).
 
@@ -10,8 +8,7 @@ An old sedan climbs a bumpy dirt road and parks in front of the headline, then d
 
 ## Hosting
 
-- GitHub Pages: every push to `main` builds and publishes `dist/` to the `gh-pages` branch (`.github/workflows/deploy.yml`).
-- Vercel (main host): https://autobarn-chi.vercel.app . Every push to `main` deploys to production, and every PR gets a preview link. `vercel.json` also sets cache headers for photos, the car model and hashed assets. The site uses relative paths, so it works at a domain root and under `/autobarn/`.
+GitHub Pages at https://ltd-2005.github.io/hillside-garage/ . Every push to `main` builds and publishes `dist/` to the `gh-pages` branch (`.github/workflows/deploy.yml`). The site uses relative paths (`base: './'`), so it works under `/hillside-garage/` and at a domain root.
 
 ## Run
 
