@@ -27,7 +27,9 @@ const loader = hero.querySelector('.loader');
 const loadBar = loader.querySelector('.bar-track span');
 const headline = hero.querySelector('.headline');
 const bar = document.querySelector('.bar');
-const MODEL_URL = new URL(pin.dataset.model || 'models/car.glb', document.baseURI).href;
+// phones and other low-power devices get the car with 1024 textures (the head script preloads the same choice)
+const MODEL_URL = new URL(window.__hgCar || (lowPower ? 'models/car-lite.glb' : pin.dataset.model || 'models/car.glb'), document.baseURI).href;
+const LITE = /-lite\.glb$/.test(MODEL_URL);
 
 // repeat visits get a shorter intro
 let repeat = false;
@@ -71,9 +73,10 @@ if (!reducedMotion) { const t = document.querySelector('.mq-track'); [...t.child
 
 // ---- photos -------------------------------------------------------------------------------
 let heroGo; const heroReady = new Promise((r) => (heroGo = r));
+let heroModelGo; const heroModel = new Promise((r) => (heroModelGo = r)); // the car has downloaded (or there is none)
 let heroBuiltGo; const heroBuilt = new Promise((r) => (heroBuiltGo = r)); // the 3D hero's api, or null without one
 let heroSettledGo; const heroSettled = new Promise((r) => (heroSettledGo = r)); // the car has parked (or there is no 3D hero)
-setupFrames({ heroReady });
+setupFrames({ heroReady, heavy: heroModel });
 
 // ---- small pieces that don't need fonts ------------------------------------------------------
 const trip = odometer(document.querySelector('.trip .odo'));
@@ -324,7 +327,7 @@ addEventListener('resize', () => {
 // a cheap check: making a throwaway GL context costs tens of milliseconds; if the real one fails,
 // createHero throws and the poster shows instead
 const webglOk = () => !!(window.WebGL2RenderingContext || window.WebGLRenderingContext);
-function showPoster() { canvas.hidden = backCanvas.hidden = true; poster.hidden = false; loader.classList.add('done'); heroBuiltGo(null); heroSettledGo(); }
+function showPoster() { canvas.hidden = backCanvas.hidden = true; poster.hidden = false; loader.classList.add('done'); heroModelGo(); heroBuiltGo(null); heroSettledGo(); }
 
 async function start() {
   if (!webglOk()) return showPoster();
@@ -332,7 +335,7 @@ async function start() {
   const garage = startGarage({ lowPower });
   try {
     const { createHero } = await import('./scene.js');
-    hero3d = await createHero(canvas, { backCanvas, reducedMotion, lowPower, coarse, garage, modelUrl: MODEL_URL, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
+    hero3d = await createHero(canvas, { backCanvas, reducedMotion, lowPower, coarse, garage, modelUrl: MODEL_URL, onModel: heroModelGo, onProgress: (p) => { loadBar.style.width = Math.round(p * 100) + '%'; } });
   } catch (err) {
     console.error('Hero 3D failed, using the poster instead', err);
     return showPoster();
@@ -368,7 +371,7 @@ function startFooter(foot) {
       const model = (n) => new URL(n, MODEL_URL).href;
       const share = await heroBuilt; // draw with the hero's renderer when there is one
       foot3d = await createHero(cv, { footer: true, share, reducedMotion, lowPower, coarse, garage: startGarage({ lowPower }), modelUrl: MODEL_URL,
-        newCar: { base: model('car-new.webp'), mr: model('car-new-mr.webp'), n: model('car-new-n.webp') } });
+        newCar: { base: model(`car-new${LITE ? '-lite' : ''}.webp`), mr: model(`car-new-mr${LITE ? '-lite' : ''}.webp`), n: model(`car-new-n${LITE ? '-lite' : ''}.webp`) } });
     } catch (err) { console.error('Footer 3D failed', err); cv.hidden = true; return; }
     cv.classList.add('ready');
     addEventListener('resize', () => foot3d.resize(), { passive: true });
