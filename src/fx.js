@@ -197,3 +197,37 @@ export function tyreTracks(canvas, area) {
 }
 
 export { reducedMotion };
+
+// ---- proximity weight: letters get heavier near the mouse, and only the mouse changes them ------
+// Letter centres are kept relative to `box`, so scrolling or moving the box never shifts the result.
+// Weights are worked out only on a real pointer move (browsers send a pointermove after a scroll
+// under a still mouse: same coordinates, ignored), at most once per frame.
+export function proximityWeight(host, box, chars, { base = 800, boost = 100, radius = 260 } = {}) {
+  let rel = [], x = -9999, y = -9999, queued = false;
+  const set = chars.map(() => base);
+  const measure = () => { const b = box.getBoundingClientRect(); rel = chars.map((c) => { const r = c.getBoundingClientRect(); return [r.left - b.left + r.width / 2, r.top - b.top + r.height / 2]; }); };
+  const apply = () => {
+    queued = false;
+    const b = x > -999 ? box.getBoundingClientRect() : null;
+    for (let i = 0; i < chars.length; i++) {
+      let w = base;
+      if (b && rel[i]) w += Math.max(0, 1 - Math.hypot(x - b.left - rel[i][0], y - b.top - rel[i][1]) / radius) * boost;
+      w = Math.round(Math.min(900, w) / 10) * 10;
+      if (set[i] !== w) { chars[i].style.fontWeight = w; set[i] = w; }
+    }
+  };
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(apply); } };
+  host.addEventListener('pointermove', (e) => { if (e.clientX === x && e.clientY === y) return; x = e.clientX; y = e.clientY; if (!rel.length) measure(); queue(); }, { passive: true });
+  host.addEventListener('pointerleave', () => { x = y = -9999; queue(); });
+  return { measure };
+}
+
+// split the text of an element into letter spans, keeping inline children such as <b>
+export function splitDeep(el) {
+  const out = [];
+  for (const n of [...el.childNodes]) {
+    if (n.nodeType === 3) { const f = document.createElement('span'); f.textContent = n.textContent; n.replaceWith(f); out.push(...splitChars(f)); f.replaceWith(...f.childNodes); }
+    else if (n.nodeType === 1 && !n.children.length) out.push(...splitChars(n));
+  }
+  return out;
+}
