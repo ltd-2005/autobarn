@@ -6,7 +6,7 @@
     "dev": "vite",
     "photos": "node scripts/make-photos.mjs",
     "prompts": "node scripts/write-prompts.mjs",
-    "prebuild": "node scripts/make-photos.mjs && node scripts/check-rest.mjs",
+    "prebuild": "node scripts/make-photos.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "prep-car": "node scripts/prep-car.mjs"

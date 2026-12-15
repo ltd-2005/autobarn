@@ -3,7 +3,7 @@
 // the bar turns it all off. The choice is remembered. Reduced-motion visitors start muted.
 //
 // Sounds: a ratchet tick on hover, a socket-wrench clunk on click, a whoosh on menu jumps, an
-// engine that follows the car as it drives off in the hero, and one shop sound per section as
+// motor hum that follows the lift platform in the hero, and one shop sound per section as
 // you arrive (air wrench, service bell, door bell, hammer on metal, a horn, the ignition, the
 // roller door).
 const KEY = 'hg-sound';

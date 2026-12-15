@@ -12,7 +12,7 @@ if (!phone) await page.addInitScript(() => { Object.defineProperty(navigator, 'h
 page.on('pageerror', (e) => console.error('pageerror', e.message));
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__hero?.stats, null, { timeout: 60000 });
-await page.waitForTimeout(12000); // car settles, foliage joins
+await page.waitForTimeout(12000); // car drives in and settles
 const { rows, info } = await page.evaluate(() => window.__hero.stats());
 const ms = await page.evaluate(() => window.__hero.bench(20));
 const groups = {};

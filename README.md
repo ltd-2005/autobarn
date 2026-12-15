@@ -4,7 +4,7 @@ Live: https://ltd-2005.github.io/hillside-garage/
 
 Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of Quarry Road in Wexley, Vermont. The shop, its people, address and phone number are fictional (the phone number is in the 555-01xx range kept for fiction).
 
-An old sedan climbs a bumpy dirt road and parks in front of the headline, then drives off as you scroll while the hero dissolves into halftone dots. Below it: services (with a photo that follows the pointer), how a repair goes (a pinned sideways walk on wide screens), the shop with a rolling odometer, the restoration band with a before and after slider, reviews, booking, and a footer where the pointer leaves tyre tracks.
+An old sedan drives into a dim underground concrete garage, parks on a turntable lift in the middle of the floor and is turned to face the camera. Scrolling sinks the platform into its pit, taking the car down, while the hero dissolves into halftone dots. Below it: services (with a photo that follows the pointer), how a repair goes (a pinned sideways walk on wide screens), the shop with a rolling odometer, the restoration band with a before and after slider, reviews, booking, and a footer where the pointer leaves tyre tracks.
 
 ## Hosting
 
@@ -16,7 +16,7 @@ GitHub Pages at https://ltd-2005.github.io/hillside-garage/ . Every push to `mai
     npm run dev       # http://localhost:5173
     npm run build     # builds the photos, then the static site in dist/
 
-Dev-only URL flags: `?still` shows the parked end state with no motion, `?debug` exposes `window.__hero.debugSeek(t)`, `?slow` acts as if on a slow connection, `?nosw` skips the service worker.
+Dev-only URL flags: `?still` shows the parked end state with no motion, `?debug` exposes `window.__hero.debugSeek(t, lift)` (`scripts/shots.mjs 1440 900 8,8:0.5 name` saves frames), `?slow` acts as if on a slow connection, `?nosw` skips the service worker.
 
 ## Photos
 
@@ -39,20 +39,20 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 
 ## How the hero works
 
-- `src/terrain.js` is one analytic height function used by the ground mesh, the simulation and the grass and stone scatter, so the wheels always sit on what you see.
-- `src/vehicle.js` scripts the path and speed but simulates the rest at 240 Hz: each wheel follows the ground, four spring-dampers carry the body in heave, pitch and roll, with bump stops, braking dive and cornering roll.
-- `src/framing.js` holds the camera framing without three.js, so the headline can be placed where the parked car's roofline crosses it, on any screen shape, before the 3D loads.
-- `src/scene.js` is the three.js scene (lazy-loaded). The camera drifts a little with the pointer. The render loop stops once the car has settled, when the hero is scrolled away or fully dissolved, and when the tab is hidden.
-- Fallbacks: reduced motion shows the car already parked and no scroll effects; no WebGL or a failed model download (retried twice) shows `public/poster.webp`.
+- The room (`src/scene.js`): an interlocking-paver floor with white bay lines and a round pit, cast concrete walls with a blue-grey base band, a column with red and white and black and yellow wraps, ceiling beams, wall lamps and ceiling tubes. The textures are computed in a worker (`src/garage-pixels.js`, `src/garage.worker.js`) and uploaded as raw pixels, no image decode.
+- Lighting: one warm shadowed spot over the platform, a dim hemisphere, and the lamps as a cheap analytic term (`fixtureLight` in `src/scene.js`): each wall lamp throws a cone of light down its own wall and lights the rest like a point light. A CSS vignette darkens the corners. Only the car and the platform steel get studio reflections.
+- `src/drive.js` scripts the drive-in (rolls in from the right, brakes to a stop on the platform centre, the platform then turns the car to a three-quarter view) and simulates body pitch on springs at 240 Hz, so it dives under braking and rocks back.
+- `src/framing.js` holds the camera framing without three.js, so the headline can be hung on the wall just above the parked car's roof on any screen shape before the 3D loads (it shrinks to fit when the screen is short). As the platform sinks, the camera cranes up and tilts down into the pit.
+- The platform only starts down once the car is parked on it, and follows the scroll both ways. The render loop stops once everything has settled, when the hero is scrolled away or fully dissolved, and when the tab is hidden.
+- Fallbacks: reduced motion shows the car already parked and turned with no scroll effects; no WebGL or a failed model download (retried twice) shows `public/poster.webp` (`scripts/poster.mjs`).
 
 ## Speed
 
 - One clock: GSAP's ticker drives Lenis, ScrollTrigger and the pointer effects; no scroll listeners read layout.
 - Lenis runs first in each tick, before any tween writes styles, so a frame recalculates style about once (it was about twice). The custom scrollbar takes Lenis' position instead of reading `scrollY`. The moving strips, the reviews marquee and the footer lettering do no work while off screen.
-- The hill, mountain ranges, forests and ground textures are computed in a worker (`src/world-data.js`, `src/world.worker.js`), so the headline keeps animating while the 3D scene builds. Shaders compile with `compileAsync` and textures upload one per task.
+- The garage textures are computed in a worker (`src/garage-pixels.js`, `src/garage.worker.js`), so the headline keeps animating while the 3D scene builds. Shaders compile with `compileAsync` and textures upload one per task. The whole room and car are about 7,000 triangles in some 30 draw calls (the hill scene was about 950,000).
 - The concrete mottle and the halftone photo placeholders are drawn in a second worker (`src/bake.worker.js`, OffscreenCanvas), with an on-page fallback.
-- The parked car's resting position is stored in `src/framing.js` instead of simulated before the first paint; `scripts/check-rest.mjs` re-checks it before every build.
-- `src/env.js` has the shared flags: `lowPower` (touch, 4 or fewer cores, 4 GB or less memory, Save-Data) lowers the 3D resolution, shadows, antialiasing and grass; `slowNet` loads 1x photos.
+- `src/env.js` has the shared flags: `lowPower` (touch, 4 or fewer cores, 4 GB or less memory, Save-Data) lowers the 3D resolution, shadow map, antialiasing and texture sizes; `slowNet` loads 1x photos.
 - Photos on screen load first at high priority and the rest are held until they are in, then load nearest first. `public/sw.js` serves photos and the car model from a local cache on repeat visits.
 - The car model is packed with meshopt (`scripts/pack-car.mjs`).
 - QA: `scripts/trace.mjs` (main-thread time by type and the hottest functions, during load or a wheel scroll, CPU slowed 4x), `scripts/jank.mjs` (slow frames per section), `scripts/perf.mjs` (frame times while scrolling with the CPU slowed 4x), `scripts/check-modes.mjs` (overflow at phone widths, reduced motion, console errors), `scripts/page-shots.mjs` (screenshots). They use Playwright; set `CHROME_PATH` if its own browser is not installed.
@@ -63,7 +63,7 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 
 - a ratchet tick when the mouse moves over a button or link, and a softer one over cards and photos;
 - a wrench clunk on every click, and a whoosh on menu jumps;
-- an engine that follows the car in the hero;
+- a motor hum that follows the scroll while the lift platform moves in the hero;
 - one shop sound as each section arrives: an air wrench, a service bell, a door bell, panel beating, a horn, the ignition and the roller door.
 
 The switch in the top bar mutes everything and the choice is remembered. Visitors who ask for reduced motion start muted. Add `?debug` to the address to log which sounds play in `window.__snd`.
@@ -76,14 +76,6 @@ The switch in the top bar mutes everything and the choice is remembered. Visitor
     node scripts/pack-car.mjs public/models/car.glb public/models/car.glb
 
 License: "Old Rusty Car 2" by Renafox on Sketchfab is CC BY-NC 4.0 (non-commercial). A business website is commercial use, so get a commercial license from the author or swap in another model before launch. The footer credit meets the attribution term meanwhile.
-
-## Foliage models
-
-`public/models/foliage.glb` (0.8 MB) packs the plants used along the hero verges from three downloads (38 MB together): ferns, grass clumps and small flowers (the file also holds two dry bushes, unused since the hills went all green). The palms in the Florida set are left out.
-
-    node scripts/pack-foliage.mjs path/to/some_foliage.glb path/to/florida_foliage.glb path/to/stylized_foliage.glb
-
-All three are CC BY 4.0, which allows commercial use with credit (given in the footer): "Some Foliage" and "Stylized Foliage" by soidev, "Florida Foliage" by Kenny Maguire Studio, all on Sketchfab.
 
 ## Booking form
 

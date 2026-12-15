@@ -7,7 +7,7 @@
 <meta name="description" content="Hillside Garage on Quarry Road, Wexley: diagnostics, brakes, engines, Vermont state inspections and classic car restoration. Family-run since 1987, written quotes before any work.">
 <meta name="theme-color" content="#e6e8e3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of a hill road in Vermont. An old rusty sedan climbs a bumpy dirt road and parks in front of a giant kinetic headline, then drives off and the hero dissolves into halftone dots as you scroll. Below: services with a photo that follows the pointer, a pinned sideways walk through how a repair goes, the shop with a rolling odometer, a dark restoration band with a before and after slider, customer reviews, booking form and a footer that opens like a roller door over a drifting dusk photo, where the pointer leaves tyre tracks. Two moving strips of words and photo pills, grain over concrete, a custom tread scrollbar. Cool concrete grey, amber accent, Geist Mono titles with a moving weight axis.">
+<meta name="claude:search" content="Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of a hill road in Vermont. An old rusty sedan drives into a dim underground concrete garage and parks on a turntable lift in the middle of the floor, which turns it to the camera under a kinetic headline; scrolling sinks the platform into its pit, taking the car down, and the hero dissolves into halftone dots. Below: services with a photo that follows the pointer, a pinned sideways walk through how a repair goes, the shop with a rolling odometer, a dark restoration band with a before and after slider, customer reviews, booking form and a footer that opens like a roller door over a drifting dusk photo, where the pointer leaves tyre tracks. Two moving strips of words and photo pills, grain over concrete, a custom tread scrollbar. Cool concrete grey, amber accent, Geist Mono titles with a moving weight axis.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23131614'/%3E%3Cpath d='M6 22l7-9 4 5 3-3 6 7z' fill='%23f2a516'/%3E%3C/svg%3E">
 <link rel="preload" href="./src/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./src/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -33,13 +33,13 @@
 <main id="top">
   <section class="hero-pin" aria-labelledby="hero-title" data-model="models/car.glb">
     <div class="hero">
-      <div class="sky" aria-hidden="true"><div class="sun"></div></div>
+      <canvas class="stage" aria-hidden="true"></canvas>
+      <img class="poster" src="./poster.webp" alt="" aria-hidden="true" hidden>
+      <div class="vignette" aria-hidden="true"></div>
       <h1 class="headline" id="hero-title" aria-label="Keep it rolling.">
         <span class="line" aria-hidden="true"><span class="split">Keep it</span></span>
         <span class="line l2" aria-hidden="true"><span class="split">rolling.</span></span>
       </h1>
-      <canvas class="stage" aria-hidden="true"></canvas>
-      <img class="poster" src="./poster.webp" alt="" aria-hidden="true" hidden>
       <div class="hero-foot">
         <p class="lede">Repairs, inspections and classic restoration at the top of Quarry Road. A <strong>written quote</strong> before we start.</p>
         <div class="ctas"><a class="btn" href="#book">Book a repair</a><a class="btn ghost" href="#services">See what we fix</a></div>
@@ -214,7 +214,6 @@
   <div class="foot-bar">
     <span>Hillside Garage, 418 Quarry Road, Wexley, Vermont</span>
     <span>Car model “Old Rusty Car 2” by <a href="https://sketchfab.com/kryik1023">Renafox</a>, <a href="https://creativecommons.org/licenses/by-nc/4.0/">CC BY-NC 4.0</a></span>
-    <span>Plants “Some Foliage” and “Stylized Foliage” by <a href="https://sketchfab.com/soidev">soidev</a>, “Florida Foliage” by <a href="https://sketchfab.com/Kenny.Maguire.Studio">Kenny Maguire Studio</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
     <a href="#top">Back to the top</a>
   </div>
   <div class="door" aria-hidden="true">
