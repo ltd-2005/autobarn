@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { roofScreenY } from './framing.js';
 import { reducedMotion, lowPower, fancyPointer, coarse, params } from './env.js';
 import { setupFrames, fillFrame } from './media.js';
-import { odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks } from './fx.js';
+import { odometer, splitKinetic, splitChars, rollLabels, tilt, followPhoto, beforeAfter, ditherTexture, dissolveMask, tyreTracks, proximityWeight, splitDeep } from './fx.js';
 import { grain, mottle, plate } from './texture.js';
 import { customScrollbar } from './scrollbar.js';
 import { setupTapes } from './tapes.js';
@@ -118,12 +118,15 @@ const sbar = customScrollbar({ scrollTo: (y, immediate) => (lenis ? lenis.scroll
 // ---- pointer: one cached position, applied once per frame -------------------------------------
 const ptr = { x: 0, y: 0, cx: -9999, cy: -9999, moved: false };
 let charBoxes = [];
+// letter centres relative to the headline box, so they stay right while the headline drifts and rises
 function measureChars() {
-  const hr = hero.getBoundingClientRect();
+  const hr = headline.getBoundingClientRect();
   charBoxes = chars.map((c) => { const r = c.getBoundingClientRect(); return { x: r.left - hr.left + r.width / 2, y: r.top - hr.top + r.height / 2 }; });
+  ptr.moved = true;
 }
 if (fancyPointer) {
-  hero.addEventListener('pointermove', (e) => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; ptr.cx = e.clientX; ptr.cy = e.clientY; ptr.moved = true; }, { passive: true });
+  // browsers send a pointermove after a scroll with the mouse held still: only a real move counts
+  hero.addEventListener('pointermove', (e) => { if (e.clientX === ptr.cx && e.clientY === ptr.cy) return; ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = e.clientY / innerHeight * 2 - 1; ptr.cx = e.clientX; ptr.cy = e.clientY; ptr.moved = true; }, { passive: true });
   hero.addEventListener('pointerleave', () => { ptr.x = ptr.y = 0; ptr.cx = ptr.cy = -9999; ptr.moved = true; });
 }
 
@@ -146,14 +149,18 @@ function heroFrame() {
   const head = `translate3d(${(-view.px * 16).toFixed(1)}px,calc(${shift.toFixed(2)}vh + ${(-view.py * 10).toFixed(1)}px),0)`;
   if (head !== view.lastHead) { headline.style.transform = head; view.lastHead = head; }
   hero3d?.setPointer?.(view.px, view.py);
-  // letters thin out with scroll speed and grow heavier near the pointer (weight only: the mono font keeps every width)
-  const speed = Math.min(1, Math.abs(view.vel) / 40);
-  for (let i = 0; i < chars.length; i++) {
-    let s = 760 - speed * 460;
-    const b = charBoxes[i];
-    if (b && ptr.cx > -999) { const d = Math.hypot(ptr.cx - b.x, ptr.cy - b.y); s += Math.max(0, 1 - d / 260) * 140; }
-    s = Math.round(Math.min(900, s) / 10) * 10;
-    if (view.stretch[i] !== s) { chars[i].style.fontWeight = s; view.stretch[i] = s; }
+  // weight follows the mouse and nothing else: it is worked out only when the pointer has really moved,
+  // so scrolling, the headline rising and the parallax drift never change it under a still mouse
+  if (ptr.moved) {
+    ptr.moved = false;
+    const hr = ptr.cx > -999 && charBoxes.length ? headline.getBoundingClientRect() : null;
+    for (let i = 0; i < chars.length; i++) {
+      let s = 760;
+      const b = charBoxes[i];
+      if (hr && b) { const d = Math.hypot(ptr.cx - hr.left - b.x, ptr.cy - hr.top - b.y); s += Math.max(0, 1 - d / 260) * 140; }
+      s = Math.round(Math.min(900, s) / 10) * 10;
+      if (view.stretch[i] !== s) { chars[i].style.fontWeight = s; view.stretch[i] = s; }
+    }
   }
   // dissolve: the last part of the pin turns the hero into shrinking halftone dots
   const d = Math.max(0, Math.min(1, (heroP - 0.62) / 0.38));
@@ -282,10 +289,12 @@ function setupScroll() {
   gsap.from('.contact div', { x: -50, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.08, scrollTrigger: { trigger: '.contact', start: 'top 88%' } });
   gsap.from('.days label', { y: 24, opacity: 0, duration: 0.7, ease: 'back.out(2)', stagger: 0.05, scrollTrigger: { trigger: '.days', start: 'top 92%' } });
 
-  // footer lettering thins out with scroll speed
-  const rowsF = gsap.utils.toArray('.stack .row > span:last-child');
-  let lastF = 0;
-  gsap.ticker.add(() => { if (!footLive) return; const s = Math.round((800 - Math.min(1, Math.abs(view.vel) / 40) * 500) / 10) * 10; if (s !== lastF) { lastF = s; rowsF.forEach((r) => (r.style.fontWeight = s)); } });
+  // footer lettering: heavier near the mouse, like the hero headline; scrolling never changes it
+  if (fancyPointer) {
+    const rowsF = gsap.utils.toArray('.stack .row > span:last-child'), stack = document.querySelector('.stack');
+    const pw = proximityWeight(document.querySelector('.foot'), stack, rowsF.flatMap(splitDeep), { base: 800, boost: 100 });
+    addEventListener('resize', () => pw.measure(), { passive: true });
+  }
 
   // triggers made before the process pin must be measured after it, or they ignore its spacer
   ScrollTrigger.sort(); ScrollTrigger.refresh();

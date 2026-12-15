@@ -386,6 +386,7 @@ html.night .mq-track li{box-shadow:0 2px 4px rgba(0,0,0,.25),0 12px 26px -10px r
 .stack .r2{padding-left:calc(100% / 6)}
 .stack .r3{justify-content:flex-end}
 .stack b{color:var(--amber);font-weight:inherit}
+.stack .sp{display:inline-block;width:.32em}
 .tyre{width:.78em;height:.78em;flex:none;border-radius:50%;position:relative;
   background:radial-gradient(circle,#0e1210 0 16%,#5b655e 17% 22%,var(--amber) 23% 46%,#e9ebe6 47% 100%);
   transform:translateX(-60vw) rotate(-540deg);transition:transform 1.9s .2s var(--ease)}
