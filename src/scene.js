@@ -116,13 +116,25 @@ function ringGeo(r0, r1, seg, uRep) {
   return g;
 }
 
-function buildRoom(scene, tex, { lowPower }) {
+// The room's big textures, made once per garage bake: when the footer shares the hero's renderer, the
+// same texture objects mean the GPU copies are reused instead of uploaded again.
+const roomTex = new WeakMap();
+function roomTextures(tex, lowPower) {
+  if (roomTex.has(tex)) return roomTex.get(tex);
   const tile = lowPower ? 0.7 : 1.4; // metres per paver texture tile (the low-power bake is half size)
   const paver = dataTex(tex.paver.alb, tex.paver.S, tex.paver.S);
   const paverN = dataTex(tex.paver.nrm, tex.paver.S, tex.paver.S, { srgb: false });
   paver.repeat.set(1 / tile, 1 / tile); paverN.repeat.copy(paver.repeat);
   const grime = dataTex(tex.grime.d, tex.grime.S, tex.grime.S, { repeat: false });
   const wallT = dataTex(tex.wall.d, tex.wall.W, tex.wall.H);
+  const ceilT = wallT.clone(); ceilT.repeat.set(1, 0.6); ceilT.needsUpdate = true;
+  const t = { paver, paverN, grime, wallT, ceilT };
+  roomTex.set(tex, t);
+  return t;
+}
+
+function buildRoom(scene, tex, { lowPower }) {
+  const { paver, paverN, grime, wallT, ceilT } = roomTextures(tex, lowPower);
 
   // floor with a round hole for the pit; shape (x, y) becomes world (x, -y)
   const shape = new THREE.Shape().moveTo(-10, -18).lineTo(30, -18).lineTo(30, 10.8).lineTo(-10, 10.8).closePath();
@@ -157,7 +169,6 @@ function buildRoom(scene, tex, { lowPower }) {
   }
 
   // ceiling slab and downstand beams, darker concrete
-  const ceilT = wallT.clone(); ceilT.repeat.set(1, 0.6); ceilT.needsUpdate = true;
   const ceilMat = lit(new THREE.MeshStandardMaterial({ map: ceilT, roughness: 0.95, color: '#8c9196' }));
   const cg = new THREE.PlaneGeometry(40, 30); cg.rotateX(Math.PI / 2); cg.translate(10, CEIL, 3);
   const cuv = cg.attributes.uv; for (let i = 0; i < cuv.count; i++) cuv.setXY(i, cuv.getX(i) * 12, cuv.getY(i) * 9);
@@ -331,20 +342,47 @@ async function restore(car, { base, mr, n }, studio) {
 const CAR_LAYER = 1;
 // The footer uses the same scene in reverse (footer: true): the platform starts down in the pit and
 // rises as you scroll, carrying the car restored to factory new (newCar: repainted texture set).
-export async function createHero(canvas, { backCanvas = null, reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage, footer = false, newCar = null }) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, premultipliedAlpha: true, antialias: !lowPower, powerPreference: 'high-performance' });
-  const bctx = backCanvas?.getContext('2d', { alpha: false });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+// share: the hero's api. The footer then draws with the hero's renderer (the two are never on screen at
+// the same time), so it compiles no shaders it already has, uploads no room textures twice, parses the
+// car once, and the page holds one WebGL context, not two.
+//
+// Where the browser can, the renderer draws into an OffscreenCanvas and each finished layer is handed to
+// its page canvas as an ImageBitmap (a swap, no copy). Otherwise it draws into the hero's front canvas
+// and the room layer (and a shared footer) are copied out with drawImage, which can wait on the GPU.
+export async function createHero(canvas, { backCanvas = null, reducedMotion, onProgress, modelUrl, lowPower = false, coarse = false, garage, footer = false, newCar = null, share = null }) {
+  const shared = share?._gl || null;
+  let renderer = shared?.renderer || null, off = shared ? shared.off : null;
+  if (!shared) {
+    const opts = { alpha: true, premultipliedAlpha: true, antialias: !lowPower, powerPreference: 'high-performance' };
+    if (typeof OffscreenCanvas === 'function' && OffscreenCanvas.prototype.transferToImageBitmap && !/[?&]onscreen\b/.test(location.search)) {
+      try { off = new OffscreenCanvas(1, 1); renderer = new THREE.WebGLRenderer({ canvas: off, ...opts }); } catch { off = renderer = null; }
+    }
+    renderer ||= new THREE.WebGLRenderer({ canvas, ...opts });
+  }
+  const front = off ? canvas.getContext('bitmaprenderer') : null, back = off && backCanvas ? backCanvas.getContext('bitmaprenderer') : null;
+  if (off && (!front || (backCanvas && !back))) throw new Error('no bitmaprenderer context');
+  const bctx = !off && backCanvas ? backCanvas.getContext('2d', { alpha: false }) : null;
+  const out = shared && !off ? canvas.getContext('2d', { alpha: false }) : null; // copy path for a shared footer
+  const show = (ctx) => ctx.transferFromImageBitmap(off.transferToImageBitmap());
+  if (!shared) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, lowPower ? 1.25 : coarse ? 1.5 : 2));
+    // a standalone footer uses shaders the hero already compiled on this device; reading back every
+    // program's log waits for the GPU to finish compiling, which turned its build into one long freeze
+    if (footer) renderer.debug.checkShaderErrors = false;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  }
+  const exposure = footer ? 1.12 : 1.0; // the footer's showroom is a little brighter
+  const gl = shared || { renderer, off, studio: null, car: null, owner: null };
 
   const scene = new THREE.Scene();
   scene.background = FOG; scene.fog = new THREE.Fog(FOG, 16, 46);
-  const pmrem = new THREE.PMREMGenerator(renderer);
   // studio reflections for the car only: the room is lit by its own lamps
-  // (the footer's restored car gets a showroom of long softbox strips instead, for crisp highlight lines)
-  const studio = pmrem.fromScene(footer ? showroom() : new RoomEnvironment(), footer ? 0 : 0.04).texture;
+  // (the footer's restored car gets a showroom of long softbox strips instead, for crisp highlight lines;
+  // the hero's studio is kept on the shared renderer object)
+  const studio = footer ? new THREE.PMREMGenerator(renderer).fromScene(showroom(), 0).texture
+    : gl.studio || (gl.studio = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 
   // key: a warm spot straight over the platform, the only light that casts shadows
@@ -361,7 +399,6 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     // showroom: a brighter, whiter key, two cool rim lights behind the car to trace its edges and a
     // low warm fill from the front, all aimed at the platform
     key.color.set('#fff6ec'); key.intensity = 170; key.angle = 0.85; key.penumbra = 0.7;
-    renderer.toneMappingExposure = 1.12;
     for (const [x, z, c, i] of [[-4.2, -3.6, '#d6e6ff', 70], [4.4, -3.4, '#d6e6ff', 70], [-2.5, 6.5, '#ffe2c2', 26]]) {
       const l = new THREE.SpotLight(c, i, 16, 0.55, 0.8, 1.4);
       l.position.set(x, CEIL - 0.1, z); l.target.position.set(0, 0.6, 0);
@@ -379,8 +416,9 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   const { platform } = buildLift(scene, studio);
 
   // car: platform > base (slides in, faces the way it drives) > body (pitches on its springs)
-  const gltf = await loadModel(modelUrl, onProgress);
-  const car = gltf.scene.getObjectByName('Car');
+  // the shared footer takes a copy of the hero's car (its geometry is already on the GPU) and repaints it
+  const car = gl.car ? gl.car.clone(true) : (await loadModel(modelUrl, onProgress)).scene.getObjectByName('Car');
+  if (!gl.car) gl.car = car;
   const wheels = ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'].map((n) => car.getObjectByName(n));
   if (newCar) await restore(car, newCar, studio);
   car.traverse((o) => { o.layers.enable(CAR_LAYER); if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMap = studio; if (!newCar) o.material.envMapIntensity = 0.4; if (o.material.map) o.material.map.anisotropy = 8; } });
@@ -401,18 +439,34 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
 
   const look = { x: 0, y: 0, tx: 0, ty: 0 };
   let aspect = 1;
+  const me = {}; // this scene's claim on a shared renderer
+  let W = 1, H = 1, dirty = false;
+  // a shared renderer is sized for whoever drew last; take it over (a buffer resize) before drawing
+  function own() {
+    if (gl.owner === me) return;
+    gl.owner = me;
+    renderer.setSize(W, H, false);
+  }
   function draw() {
-    if (!bctx) { scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true; renderer.render(scene, camera); return; }
+    if (shared && !visible) { dirty = true; return; } // never draw into the hero's canvas while it may be on screen
+    dirty = false; own();
+    renderer.toneMappingExposure = exposure; // per scene: the renderer may be shared
     scene.background = FOG; camera.layers.set(0); renderer.shadowMap.autoUpdate = true;
     renderer.render(scene, camera);
-    bctx.drawImage(canvas, 0, 0);
+    if (!backCanvas) { if (off) show(front); else if (out) out.drawImage(renderer.domElement, 0, 0); return; }
+    if (off) show(back); else bctx.drawImage(canvas, 0, 0);
     scene.background = null; camera.layers.set(CAR_LAYER); renderer.shadowMap.autoUpdate = false;
     renderer.render(scene, camera);
+    if (off) show(front);
   }
   function frameCamera() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-    renderer.setSize(w, h, false);
-    if (backCanvas) { backCanvas.width = canvas.width; backCanvas.height = canvas.height; }
+    W = w; H = h;
+    // a shared renderer is only resized when this scene next draws (the hero may be on screen right now)
+    if (shared) { if (gl.owner === me) gl.owner = null; } else { gl.owner = null; own(); }
+    const pr = renderer.getPixelRatio(), bw = Math.floor(w * pr), bh = Math.floor(h * pr);
+    if (bctx) { backCanvas.width = bw; backCanvas.height = bh; }
+    if (out && (canvas.width !== bw || canvas.height !== bh)) { canvas.width = bw; canvas.height = bh; }
     aspect = w / h; camera.aspect = aspect;
     aimCamera();
   }
@@ -432,7 +486,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   }
   const liftCurve = (l) => l * l * (3 - 2 * l);
 
-  let running = false, acc = 0, last = 0, raf = 0, visible = true, done = reducedMotion, simOn = false;
+  let running = false, acc = 0, last = 0, raf = 0, visible = !shared, done = reducedMotion, simOn = false;
   pose(); frameCamera();
   await renderer.compileAsync(scene, camera).catch(() => {});
   const textures = new Set();
@@ -479,7 +533,11 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     },
     setVisible(v) {
       visible = v;
-      if (v && running && !raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+      // the other scene may have drawn with the shared renderer meanwhile: redraw this one on the next
+      // frame (not here: this is called from scroll callbacks)
+      // (only the fallback hero, which shows the renderer's own canvas, must not show a footer frame even once)
+      if (v && !off && !shared && gl.owner && gl.owner !== me) draw();
+      if (v && !raf && (running || dirty || (gl.owner && gl.owner !== me))) { last = performance.now(); raf = requestAnimationFrame(tick); }
     },
     renderNow() { draw(); },
     debugSeek(t, l = 0) { // for screenshots: simulate to time t, sink the platform to l (0..1) and render
@@ -510,6 +568,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     },
     get done() { return done; },
     onSettled: null,
+    _gl: gl,
   };
   return api;
 }

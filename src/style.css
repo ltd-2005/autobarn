@@ -184,6 +184,13 @@ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
 .ph.screen .media{-webkit-mask:radial-gradient(circle,#000 var(--dot),transparent calc(var(--dot) + .7px)) 0 0/12px 12px;mask:radial-gradient(circle,#000 var(--dot),transparent calc(var(--dot) + .7px)) 0 0/12px 12px;transition:--dot 1.4s var(--ease)}
 .ph.screen.on .media{--dot:9px}
 .ph.screened .media{-webkit-mask:none;mask:none}
+/* The dots cover their 12px cells completely once their radius passes 8.49px, which the 1.4s curve above
+   reaches after 0.67s; the rest of it repainted the photo every frame with no visible change. Where linear()
+   easing exists, run only that visible part, sampled from the same curve, and drop the mask after it (media.js). */
+@supports (transition-timing-function:linear(0,1)){
+  .ph.screen .media{transition:--dot .667s linear(0,.081,.166,.256,.347,.437,.521,.596,.661,.714,.759,.797,.828,.855,.878,.898,.916,.931,.944,.956,.967,.977,.985,.993,1)}
+  .ph.screen.on .media{--dot:8.5px}
+}
 .ph .par{position:absolute;inset:-8% 0;will-change:transform}
 
 /* ---------- services ---------- */

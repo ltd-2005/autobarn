@@ -71,6 +71,8 @@ if (!reducedMotion) { const t = document.querySelector('.mq-track'); [...t.child
 
 // ---- photos -------------------------------------------------------------------------------
 let heroGo; const heroReady = new Promise((r) => (heroGo = r));
+let heroBuiltGo; const heroBuilt = new Promise((r) => (heroBuiltGo = r)); // the 3D hero's api, or null without one
+let heroSettledGo; const heroSettled = new Promise((r) => (heroSettledGo = r)); // the car has parked (or there is no 3D hero)
 setupFrames({ heroReady });
 
 // ---- small pieces that don't need fonts ------------------------------------------------------
@@ -163,7 +165,13 @@ function heroFrame() {
 function setupScroll() {
   if (!reducedMotion) {
     lenis = new Lenis({ lerp: 0.085, wheelMultiplier: 0.9, smoothWheel: true });
-    lenis.on('scroll', (l) => { ScrollTrigger.update(); view.vel = l.velocity; sbar.draw(l.animatedScroll); });
+    // One ScrollTrigger pass per frame, not two. While Lenis glides, the browser's own scroll event (fired at
+    // the start of the next frame) is stopped before ScrollTrigger sees it: Lenis has already reported that
+    // position from the frame loop. Native scrolls (touch, keys, scrollbar) still reach ScrollTrigger directly,
+    // so the update Lenis sends for those is skipped instead. (Anything else that must hear every scroll
+    // listens to Lenis or to input events: a window 'scroll' listener misses the glide.)
+    document.addEventListener('scroll', (e) => { if (lenis.isScrolling === 'smooth') e.stopImmediatePropagation(); }, { capture: true, passive: true });
+    lenis.on('scroll', (l) => { if (l.isScrolling !== 'native') ScrollTrigger.update(); view.vel = l.velocity; sbar.draw(l.animatedScroll); });
     // Lenis moves the page first in each tick, before any tween writes styles, so its scrollTo and the
     // scroll reads after it never force a layout halfway through the frame
     gsap.ticker.add((t) => lenis.raf(t * 1000), false, true);
@@ -316,7 +324,7 @@ addEventListener('resize', () => {
 // a cheap check: making a throwaway GL context costs tens of milliseconds; if the real one fails,
 // createHero throws and the poster shows instead
 const webglOk = () => !!(window.WebGL2RenderingContext || window.WebGLRenderingContext);
-function showPoster() { canvas.hidden = backCanvas.hidden = true; poster.hidden = false; loader.classList.add('done'); }
+function showPoster() { canvas.hidden = backCanvas.hidden = true; poster.hidden = false; loader.classList.add('done'); heroBuiltGo(null); heroSettledGo(); }
 
 async function start() {
   if (!webglOk()) return showPoster();
@@ -330,12 +338,14 @@ async function start() {
     return showPoster();
   }
   loader.classList.add('done');
+  heroBuiltGo(hero3d);
   canvas.classList.add('ready'); backCanvas.classList.add('ready');
   window.__hero = hero3d; // handy for QA screenshots
   addEventListener('resize', () => hero3d.resize(), { passive: true });
   new IntersectionObserver(([e]) => { pinVisible = e.isIntersecting; syncHero3d(); }).observe(pin);
   document.addEventListener('visibilitychange', syncHero3d);
-  if (reducedMotion || params.has('debug')) return;
+  if (reducedMotion || params.has('debug')) return heroSettledGo();
+  hero3d.onSettled = heroSettledGo;
   await textReady;
   hero3d.play();
   if (heroP > 0.005) hero3d.setScroll(heroP);
@@ -343,17 +353,21 @@ async function start() {
 start();
 
 // ---- footer: the same garage, the lift coming back up with the car restored ------------------------
-// built only once the footer is within a screen and a half, so it costs nothing at the top of the page
+// Building it (shader compiles, texture uploads) costs a few long tasks, so it happens while the page is
+// quiet: once the hero car has parked and nobody has scrolled or moved the pointer for a moment. If the
+// visitor heads for the bottom before that, it is built when the footer is within a screen and a half.
 function startFooter(foot) {
   const cv = foot.querySelector('.foot-stage');
   if (!webglOk()) { cv.hidden = true; return; }
-  const io = new IntersectionObserver(async ([e]) => {
-    if (!e.isIntersecting) return;
-    io.disconnect();
+  let started = false;
+  const build = async () => {
+    if (started) return; started = true;
+    io.disconnect(); INPUT.forEach((t) => removeEventListener(t, poke));
     try {
       const { createHero } = await import('./scene.js');
       const model = (n) => new URL(n, MODEL_URL).href;
-      foot3d = await createHero(cv, { footer: true, reducedMotion, lowPower, coarse, garage: startGarage({ lowPower }), modelUrl: MODEL_URL,
+      const share = await heroBuilt; // draw with the hero's renderer when there is one
+      foot3d = await createHero(cv, { footer: true, share, reducedMotion, lowPower, coarse, garage: startGarage({ lowPower }), modelUrl: MODEL_URL,
         newCar: { base: model('car-new.webp'), mr: model('car-new-mr.webp'), n: model('car-new-n.webp') } });
     } catch (err) { console.error('Footer 3D failed', err); cv.hidden = true; return; }
     cv.classList.add('ready');
@@ -362,8 +376,23 @@ function startFooter(foot) {
     foot3d.setVisible(footLive);
     foot3d.setScroll(reducedMotion ? 1 : footP);
     window.__foot = foot3d;
-  }, { rootMargin: '150% 0px' });
+  };
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) build(); }, { rootMargin: '150% 0px' });
   io.observe(foot);
+  // the quiet-time build: wait for the hero (and its photos) to settle, then for a second without input
+  // (input events, not 'scroll': the smooth-scroll glide stops the window's scroll events, see setupScroll)
+  const INPUT = ['wheel', 'touchstart', 'keydown', 'pointermove', 'pointerdown', 'scroll'];
+  let quiet = 0;
+  const poke = () => { clearTimeout(quiet); quiet = setTimeout(go, 1000); };
+  const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 200);
+  const go = () => idle(() => { if (!started && !document.hidden) build(); });
+  const after = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+  const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise((r) => addEventListener('load', r, { once: true }));
+  Promise.all([loaded, heroReady, after(heroSettled, 9000)]).then(() => {
+    if (started) return;
+    INPUT.forEach((t) => addEventListener(t, poke, { passive: true }));
+    poke();
+  });
 }
 
 // ---- booking form ---------------------------------------------------------------------------
