@@ -7,7 +7,7 @@
 <meta name="description" content="Hillside Garage on Quarry Road, Wexley: diagnostics, brakes, engines, Vermont state inspections and classic car restoration. Family-run since 1987, written quotes before any work.">
 <meta name="theme-color" content="#e6e8e3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
-<meta name="claude:search" content="Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of a hill road in Vermont. An old rusty sedan drives into a dim underground concrete garage and parks on a turntable lift in the middle of the floor, which turns it to the camera under a kinetic headline; scrolling sinks the platform into its pit, taking the car down, and the hero dissolves into halftone dots. Below: services with a photo that follows the pointer, a pinned sideways walk through how a repair goes, the shop with a rolling odometer, a dark restoration band with a before and after slider, customer reviews, booking form and a footer where the lift rises back out of the pit with the same car restored to factory new, glossy red and cream with shining chrome, and the pointer leaves tyre tracks. Two moving strips of words and photo pills, grain over concrete, a custom tread scrollbar. Cool concrete grey, amber accent, Geist Mono titles with a moving weight axis.">
+<meta name="claude:search" content="Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of a hill road in Vermont. An old rusty sedan drives into a dim underground concrete garage and parks on a turntable lift in the middle of the floor, which turns it to the camera under a kinetic headline; scrolling sinks the platform into its pit, taking the car down, and the hero dissolves into halftone dots. Below: services with a photo that follows the pointer, a pinned sideways walk through how a repair goes, the shop with a rolling odometer, a dark restoration band with a before and after slider, customer reviews with each customer's car, booking form and a footer where the lift rises back out of the pit with the same car restored to factory new, glossy red and cream with shining chrome, and the pointer leaves tyre tracks. Two moving strips of words and photo pills, grain over concrete, a custom tread scrollbar. Cool concrete grey, amber accent, Geist Mono titles with a moving weight axis.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23131614'/%3E%3Cpath d='M6 22l7-9 4 5 3-3 6 7z' fill='%23f2a516'/%3E%3C/svg%3E">
 <link rel="preload" href="./src/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="./src/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
@@ -52,17 +52,17 @@
   <div class="tape tape-1" role="marquee" aria-label="What people bring in: warning lights, squeaky brakes, won't start, overheating, a clunk over bumps, inspection due">
     <ul class="tape-track">
       <li class="tw">Warning lights</li>
-      <li class="tp"><figure class="ph" data-slot="diagnostics"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="dash-lights"></figure></li>
       <li class="tw">Squeaky brakes</li>
       <li class="tp"><figure class="ph" data-slot="brakes"></figure></li>
       <li class="tw">Won't start</li>
-      <li class="tp"><figure class="ph" data-slot="electrics"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="jump-leads"></figure></li>
       <li class="tw">Overheating</li>
-      <li class="tp"><figure class="ph" data-slot="engine-bay"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="cooling"></figure></li>
       <li class="tw">Clunk over bumps</li>
-      <li class="tp"><figure class="ph" data-slot="rust-cut"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="suspension"></figure></li>
       <li class="tw">Inspection due</li>
-      <li class="tp"><figure class="ph" data-slot="resto-before"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="headlight-aim"></figure></li>
     </ul>
   </div>
 
@@ -74,6 +74,8 @@
       <li data-slot="engine-bay"><a href="#book"><span class="name">Engine and transmission</span><span class="desc">Timing belts, head gaskets, clutches, and <strong>full rebuilds</strong> when a repair won't hold.</span><span class="arr" aria-hidden="true"></span><figure class="ph thumb" data-slot="engine-bay"></figure></a></li>
       <li data-slot="oil-change"><a href="#book"><span class="name">Service and inspection</span><span class="desc">Oil, filters, fluids and the annual <strong>Vermont state inspection</strong>, with a proper look underneath.</span><span class="arr" aria-hidden="true"></span><figure class="ph thumb" data-slot="oil-change"></figure></a></li>
       <li data-slot="electrics"><a href="#book"><span class="name">Electrical</span><span class="desc">Charging, starting, lighting, and the wiring <strong>somebody else already had a go at.</strong></span><span class="arr" aria-hidden="true"></span><figure class="ph thumb" data-slot="electrics"></figure></a></li>
+      <li data-slot="tires"><a href="#book"><span class="name">Tires and alignment</span><span class="desc">Snow tires on in November, off in April, balanced and aligned so <strong>the wheel sits straight.</strong></span><span class="arr" aria-hidden="true"></span><figure class="ph thumb" data-slot="tires"></figure></a></li>
+      <li data-slot="cooling"><a href="#book"><span class="name">Heating and cooling</span><span class="desc">Radiators, water pumps, heater cores and A/C. <strong>Warm in January, cool in July.</strong></span><span class="arr" aria-hidden="true"></span><figure class="ph thumb" data-slot="cooling"></figure></a></li>
       <li data-slot="rust-cut"><a href="#restoration"><span class="name">Classic restoration</span><span class="desc">Rust repair, rewiring and recommissioning for cars that have been <strong>sitting for years.</strong></span><span class="arr" aria-hidden="true"></span><figure class="ph thumb" data-slot="rust-cut"></figure></a></li>
     </ul>
     <div class="follow" aria-hidden="true"></div>
@@ -87,10 +89,10 @@
           <p class="pan-lede">Every job runs the <strong>same four steps</strong>, whether it's a squeaky belt or a barn find.</p>
         </div>
         <ol class="steps">
-          <li><span class="big">1</span><h3>Book a slot</h3><p>Call or use the form. Tell us what it's doing and when it started.</p></li>
-          <li><span class="big">2</span><h3>We diagnose</h3><p>We find the fault, photograph it, and call you <strong>before anything else happens.</strong></p></li>
-          <li><span class="big">3</span><h3>You approve</h3><p>A written quote with parts and labor split out. <strong>Nothing outside it without your OK.</strong></p></li>
-          <li><span class="big">4</span><h3>Drive home</h3><p>We walk you through what we did. <strong>The old parts are in your trunk.</strong></p></li>
+          <li><figure class="ph step-ph" data-slot="step-call"></figure><span class="big">1</span><h3>Book a slot</h3><p>Call or use the form. Tell us what it's doing and when it started.</p></li>
+          <li><figure class="ph step-ph" data-slot="step-diagnose"></figure><span class="big">2</span><h3>We diagnose</h3><p>We find the fault, photograph it, and call you <strong>before anything else happens.</strong></p></li>
+          <li><figure class="ph step-ph" data-slot="step-approve"></figure><span class="big">3</span><h3>You approve</h3><p>A written quote with parts and labor split out. <strong>Nothing outside it without your OK.</strong></p></li>
+          <li><figure class="ph step-ph" data-slot="step-home"></figure><span class="big">4</span><h3>Drive home</h3><p>We walk you through what we did. <strong>The old parts are in your trunk.</strong></p></li>
         </ol>
       </div>
       <div class="pan-progress" aria-hidden="true"><span></span></div>
@@ -108,12 +110,15 @@
         <p class="odo odo-lg" data-digits="5" data-value="21486" aria-label="21,486 cars"></p>
         <p class="odo-cap">cars back on the road since Ray and June Castellano opened the doors in <strong>1987</strong>.</p>
       </div>
+      <figure class="ph tilt c5" data-slot="parts-shelves"></figure>
+      <figure class="ph tilt c6" data-slot="coffee-break"></figure>
+      <figure class="ph tilt c7" data-slot="snow-morning"></figure>
     </div>
     <ul class="promises">
-      <li><h3>Written quotes</h3><p>Itemized before any work starts, <strong>and we stick to them.</strong></p></li>
-      <li><h3>Your parts back</h3><p>Everything we replace goes in your trunk, so you can <strong>see why</strong>.</p></li>
-      <li><h3>Any age of car</h3><p>Last year's hatchback or the truck your grandfather bought new.</p></li>
-      <li><h3>State inspections</h3><p>An official Vermont inspection station, <strong>walk-ins on weekday mornings.</strong></p></li>
+      <li><figure class="ph pr-ph" data-slot="quote-clipboard"></figure><h3>Written quotes</h3><p>Itemized before any work starts, <strong>and we stick to them.</strong></p></li>
+      <li><figure class="ph pr-ph" data-slot="old-parts-trunk"></figure><h3>Your parts back</h3><p>Everything we replace goes in your trunk, so you can <strong>see why</strong>.</p></li>
+      <li><figure class="ph pr-ph" data-slot="old-and-new"></figure><h3>Any age of car</h3><p>Last year's hatchback or the truck your grandfather bought new.</p></li>
+      <li><figure class="ph pr-ph" data-slot="tread-gauge"></figure><h3>State inspections</h3><p>An official Vermont inspection station, <strong>walk-ins on weekday mornings.</strong></p></li>
     </ul>
   </section>
 
@@ -138,6 +143,20 @@
       <figure class="ph tilt r1" data-slot="welding"></figure>
       <figure class="ph tilt r2" data-slot="bare-metal"></figure>
     </div>
+    <div class="journey">
+      <h3 class="journey-t">From the barn <strong>to the road.</strong></h3>
+      <ol class="journey-list">
+        <li><figure class="ph" data-slot="barn-find"></figure><p><span class="jn">01</span> <strong>Found.</strong> Twenty-two years under hay in a barn in Tunbridge.</p></li>
+        <li><figure class="ph" data-slot="trailer-arrival"></figure><p><span class="jn">02</span> <strong>Brought in.</strong> Winched off the trailer, nothing seized for good.</p></li>
+        <li><figure class="ph" data-slot="rotisserie"></figure><p><span class="jn">03</span> <strong>Stripped.</strong> Down to the bare shell and turned on its side.</p></li>
+        <li><figure class="ph" data-slot="engine-stand"></figure><p><span class="jn">04</span> <strong>Rebuilt.</strong> The straight six, bored, honed and back to spec.</p></li>
+        <li><figure class="ph" data-slot="wiring-harness"></figure><p><span class="jn">05</span> <strong>Rewired.</strong> A new harness along the original routing.</p></li>
+        <li><figure class="ph" data-slot="upholstery"></figure><p><span class="jn">06</span> <strong>Re-trimmed.</strong> The bench seat in new vinyl, cut to the old pattern.</p></li>
+        <li><figure class="ph" data-slot="primer-booth"></figure><p><span class="jn">07</span> <strong>Primed.</strong> Every seam sealed, then even grey primer.</p></li>
+        <li><figure class="ph" data-slot="chrome-bumper"></figure><p><span class="jn">08</span> <strong>Chromed.</strong> Bumpers and trim back from the platers.</p></li>
+        <li><figure class="ph" data-slot="first-drive"></figure><p><span class="jn">09</span> <strong>Driven home.</strong> Down Quarry Road under its own power.</p></li>
+      </ol>
+    </div>
   </section>
 
   <div class="tape tape-2" role="marquee" aria-label="Since 1987 on Quarry Road, Wexley, Vermont. Written quotes, state inspections, barn finds welcome." data-dir="-1">
@@ -145,15 +164,15 @@
       <li class="tw">Since 1987</li>
       <li class="tp"><figure class="ph" data-slot="shop-exterior"></figure></li>
       <li class="tw">Quarry Road</li>
-      <li class="tp"><figure class="ph" data-slot="tool-wall"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="gravel-lot"></figure></li>
       <li class="tw">Written quotes</li>
-      <li class="tp"><figure class="ph" data-slot="old-parts-trunk"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="quote-clipboard"></figure></li>
       <li class="tw">State inspections</li>
-      <li class="tp"><figure class="ph" data-slot="bare-metal"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="tread-gauge"></figure></li>
       <li class="tw">Barn finds welcome</li>
-      <li class="tp"><figure class="ph" data-slot="resto-after"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="barn-find"></figure></li>
       <li class="tw">Wexley, Vermont</li>
-      <li class="tp"><figure class="ph" data-slot="office-counter"></figure></li>
+      <li class="tp"><figure class="ph" data-slot="snow-morning"></figure></li>
     </ul>
   </div>
 
@@ -161,11 +180,12 @@
     <h2 class="title kin" id="reviews-title">What people say <strong>on the way out.</strong></h2>
     <div class="marquee">
       <ul class="mq-track">
-        <li><blockquote>“They called before replacing anything, and the bill <strong>matched the quote to the dollar.</strong>”</blockquote><p>Marisol Peña<span>2015 Subaru Outback</span></p></li>
-        <li><blockquote>“Nico found the wiring fault <strong>two other shops missed</strong>, then showed me the melted connector.”</blockquote><p>Dale Whitcomb<span>1998 Ford Ranger</span></p></li>
-        <li><blockquote>“Got my dad's Valiant running again <strong>after eleven years in a barn.</strong>”</blockquote><p>Ruth Albrecht<span>1964 Plymouth Valiant</span></p></li>
-        <li><blockquote>“<strong>Honest about what could wait until spring.</strong> That's why I keep coming back.”</blockquote><p>Theo Lindqvist<span>2011 Honda Fit</span></p></li>
-        <li><blockquote>“<strong>Brakes done the same day</strong>, old pads in a bag in my trunk.”</blockquote><p>Priya Raman<span>2019 Toyota RAV4</span></p></li>
+        <li><figure class="ph rv-ph" data-slot="review-outback"></figure><blockquote>“They called before replacing anything, and the bill <strong>matched the quote to the dollar.</strong>”</blockquote><p>Marisol Peña<span>2015 Subaru Outback</span></p></li>
+        <li><figure class="ph rv-ph" data-slot="review-ranger"></figure><blockquote>“Nico found the wiring fault <strong>two other shops missed</strong>, then showed me the melted connector.”</blockquote><p>Dale Whitcomb<span>1998 Ford Ranger</span></p></li>
+        <li><figure class="ph rv-ph" data-slot="review-valiant"></figure><blockquote>“Got my dad's Valiant running again <strong>after eleven years in a barn.</strong>”</blockquote><p>Ruth Albrecht<span>1964 Plymouth Valiant</span></p></li>
+        <li><figure class="ph rv-ph" data-slot="review-fit"></figure><blockquote>“<strong>Honest about what could wait until spring.</strong> That's why I keep coming back.”</blockquote><p>Theo Lindqvist<span>2011 Honda Fit</span></p></li>
+        <li><figure class="ph rv-ph" data-slot="review-rav4"></figure><blockquote>“<strong>Brakes done the same day</strong>, old pads in a bag in my trunk.”</blockquote><p>Priya Raman<span>2019 Toyota RAV4</span></p></li>
+        <li><figure class="ph rv-ph" data-slot="review-wrangler"></figure><blockquote>“Towed in on a Friday with a dead water pump, <strong>back on the road Saturday noon.</strong>”</blockquote><p>Gus Ferreira<span>2006 Jeep Wrangler</span></p></li>
       </ul>
     </div>
   </section>
@@ -179,7 +199,11 @@
           <div><dt>Workshop</dt><dd>418 Quarry Road<br>Wexley, Vermont</dd></div>
           <div><dt>Hours</dt><dd><span class="num">Mon-Fri 7:30-5:30</span><br><span class="num">Sat 8-12</span></dd></div>
         </dl>
-        <figure class="ph tilt counter" data-slot="office-counter"></figure>
+        <div class="book-ph">
+          <figure class="ph tilt b1" data-slot="office-counter"></figure>
+          <figure class="ph tilt b2" data-slot="quarry-turnoff"></figure>
+          <figure class="ph tilt b3" data-slot="key-drop"></figure>
+        </div>
       </div>
       <form class="form" data-endpoint="" novalidate>
         <div class="field"><label for="f-name">Your name</label><input id="f-name" name="name" autocomplete="name" required aria-describedby="f-name-err"><p class="err-t" id="f-name-err"></p></div>

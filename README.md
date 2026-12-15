@@ -4,7 +4,7 @@ Live: https://ltd-2005.github.io/hillside-garage/
 
 Website for Hillside Garage, a family-run auto repair and classic restoration shop at the top of Quarry Road in Wexley, Vermont. The shop, its people, address and phone number are fictional (the phone number is in the 555-01xx range kept for fiction).
 
-An old sedan drives into a dim underground concrete garage, parks on a turntable lift in the middle of the floor and is turned to face the camera. Scrolling sinks the platform into its pit, taking the car down, while the hero dissolves into halftone dots. Below it: services (with a photo that follows the pointer), how a repair goes (a pinned sideways walk on wide screens), the shop with a rolling odometer, the restoration band with a before and after slider, reviews, booking, and a footer where the same lift rises back out of the pit with the car restored to factory new, and the pointer leaves tyre tracks.
+An old sedan drives into a dim underground concrete garage, parks on a turntable lift in the middle of the floor and is turned to face the camera. Scrolling sinks the platform into its pit, taking the car down, while the hero dissolves into halftone dots. Below it: services (with a photo that follows the pointer), how a repair goes (a pinned sideways walk on wide screens, one photo per step), the shop with a rolling odometer, the restoration band with a before and after slider and a nine-stage "from the barn to the road" story, reviews with each customer's car, booking, and a footer where the same lift rises back out of the pit with the car restored to factory new, and the pointer leaves tyre tracks.
 
 ## Hosting
 
@@ -20,9 +20,9 @@ Dev-only URL flags: `?still` shows the parked end state with no motion, `?debug`
 
 ## Photos
 
-Every photo frame is a slot listed in `src/photos.js`, grouped into generation batches. `docs/image-prompts.md` has one prompt per slot (`npm run prompts` rewrites it from `src/photos.js` and `scripts/prompt-data.mjs`).
+The site uses exactly 50 photos. Every photo frame is a slot listed in `src/photos.js`, grouped into nine generation batches. `docs/image-prompts.md` has one complete, self-contained prompt per slot (`npm run prompts` rewrites it from `src/photos.js` and `scripts/prompt-data.mjs`).
 
-1. Generate a photo from its prompt and save it in `photos/` under the file name the prompt gives, such as `5-worn-brake-rotor-and-caliper-with-the-wheel-off.jpg`. The leading number only keeps the files in order; the script ignores it, so `worn-brake-rotor-and-caliper-with-the-wheel-off.jpg` or the slot name `brakes.jpg` work too.
+1. Generate a photo from its prompt and save it in `photos/` under the file name the prompt gives, such as `17-worn-brake-rotor-and-caliper-with-the-wheel-off.jpg`. The leading number only keeps the files in order; the script ignores it, so `worn-brake-rotor-and-caliper-with-the-wheel-off.jpg` or the slot name `brakes.jpg` work too.
 2. Run `npm run photos`, or just commit the file: every build runs it. It crops the photo to its frame, writes AVIF and WebP at several widths into `public/images/` (each quality chosen as the lowest that scores SSIM 0.96 or better against the original), and lists it in `src/photos.manifest.json`.
 
 A slot without a photo shows a halftone placeholder with its number in the corner. Replacing a photo under the same name can show the old one to returning visitors for up to a day (the service worker refreshes in the background); bump `CACHE` in `public/sw.js` to force it.
@@ -31,7 +31,7 @@ A slot without a photo shows a halftone placeholder with its number in the corne
 
 - Type: Geist Mono for every title, Archivo for body text and buttons, both self-hosted in `src/fonts` (SIL Open Font License). Kinetic type uses the weight axis only (mono widths never change): hero letters thin with scroll speed and grow heavier near the pointer, the step numbers fill in as the walk-through scrolls, the footer lettering thins with speed. Highlighted words are `<strong>` (bold plus the amber ink) and arrive with the rest of their line. No italics and no blurred shadows anywhere.
 - Color: cool concrete grey with one amber accent and a dark theme that follows the system setting. The page fades to night (registered colour properties, so it is a real crossfade) across the restoration band and the strip after it.
-- Materials: paper grain over the whole page and a soft concrete mottle under it, a diamond tread plate behind the walk-through and ruled work-order lines behind the booking form, all baked once in `src/texture.js`. A stained shop-floor photo (slot 17) sits faintly behind the night band.
+- Materials: paper grain over the whole page and a soft concrete mottle under it, a diamond tread plate behind the walk-through and ruled work-order lines behind the booking form, all baked once in `src/texture.js`. A stained shop-floor photo (photo 50) sits faintly behind the night band.
 - Moving strips (`src/tapes.js`): two strips of words and photo pills that run with the scroll speed, pause off screen, and on hover make a word heavier and push its neighbours aside.
 - Footer: the hero's garage again in reverse. As the footer scrolls up, the platform rises out of the pit and turns, carrying the same car restored to factory new (glossy red and cream paint under a clear coat, mirror chrome, clean glass). It is a second instance of `src/scene.js` (`footer: true`), built only once the footer is within a screen and a half. Lettering is set across three offsets with a green road sign.
 - Shape: buttons have a 7 px radius (never pills) and do not move on hover: the colour dissolves to amber, the label rolls to a second copy, and a solid offset shadow slides out behind. Photo frames have a 6 px radius; photo pills in the strips are fully rounded.
