@@ -2,7 +2,7 @@
    Type: Geist Mono for every title, Archivo for body text and buttons. No italics, no blurred shadows.
    Shape rule: buttons 7px radius; photo frames 6px; photo pills in the moving strips fully round.
    z-index scale: page 0-4, hero layers 1-4, follow photo 20, header 40, scrollbar 45, curtain 50, grain 60. */
-@font-face{font-family:"Archivo";src:url("./fonts/archivo.woff2") format("woff2-variations");font-weight:100 900;font-stretch:62% 125%;font-style:normal;font-display:swap}
+@font-face{font-family:"Archivo";src:url("./fonts/archivo.woff2") format("woff2-variations");font-weight:100 900;font-stretch:100% 125%;font-style:normal;font-display:swap}
 @font-face{font-family:"Geist Mono";src:url("./fonts/geist-mono.woff2") format("woff2-variations");font-weight:100 900;font-style:normal;font-display:swap}
 @property --dot{syntax:"<length>";inherits:false;initial-value:0px}
 @property --ground{syntax:"<color>";inherits:true;initial-value:#e6e8e3}

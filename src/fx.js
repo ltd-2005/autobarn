@@ -88,7 +88,7 @@ export function tilt(els) {
 }
 
 // ---- services: the row's photo follows the pointer --------------------------------------
-export function followPhoto(list, box, paint) {
+export function followPhoto(list, box, paint, ready = Promise.resolve()) {
   if (!fancyPointer) return;
   const rows = [...list.querySelectorAll('li')];
   rows.forEach((li) => { const f = li.querySelector('.ph').cloneNode(false); f.className = 'ph'; f.dataset.slot = li.dataset.slot; box.append(f); });
@@ -103,9 +103,15 @@ export function followPhoto(list, box, paint) {
     x(e.clientX - w / 2 + 40); y(e.clientY - h * 0.6);
     rot(Math.max(-8, Math.min(8, (e.clientX - lastX) * 0.6))); lastX = e.clientX;
   }, { passive: true });
+  // the photos load once the car is in and the list is within two screens, so the first hover finds them
+  // ready (they used to arrive from the hidden in-row thumbs, which fetched the largest files; those are
+  // skipped now). A hover before that builds them at once.
+  const build = () => { if (shown) return; shown = true; io.disconnect(); frames.forEach((f) => { f.prepend(Object.assign(document.createElement('div'), { className: 'media' })); paint(f); }); };
+  const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) build(); }, { rootMargin: '200% 0px' });
+  ready.then(() => { if (!shown) io.observe(list); });
   rows.forEach((li, i) => li.addEventListener('pointerenter', () => {
     frames.forEach((f, j) => f.classList.toggle('cur', i === j));
-    if (!shown) { shown = true; frames.forEach((f) => { f.prepend(Object.assign(document.createElement('div'), { className: 'media' })); paint(f); }); }
+    build();
     box.classList.add('show');
   }));
   list.addEventListener('pointerleave', () => { box.classList.remove('show'); rot(0); });
