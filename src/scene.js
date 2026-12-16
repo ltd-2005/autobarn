@@ -336,13 +336,16 @@ async function restore(car, { base, mr, n }, studio) {
   });
 }
 
-// ---- quality: 2 full, 1 reduced (phones, weaker GPUs), 0 minimal (software rendering, struggling GPUs) ----
-// The level sets the render resolution and the shadow map. It starts from what the device and its GPU
-// say they are, and steps down (never up) when the 3D frames keep running slow; the result is kept for
-// the visit. ?quality=0|1|2 forces a level. On a capable desktop nothing changes from before.
+// ---- quality: 3 full, 2 desktop default, 1 reduced (phones, weaker GPUs), 0 minimal (software rendering, struggling GPUs) ----
+// The level sets the render resolution, the shadow map and the depth-of-field taps. It starts from what the
+// device and its GPU say they are, and steps down (never up) when the 3D frames keep running slow; the result
+// is kept for the visit. ?quality=0|1|2|3 forces a level.
+// Level 2 is the laptop/desktop default: about three quarters of the way from the phone level (1) to the full
+// one (3), which now loads only with ?quality=3. It pairs with the -mid car (1536 textures, see make-lite.mjs).
 const QUALITY = [
   { pr: () => 0.8, shadow: 512, dof: 0 },     // no depth of field: the room is drawn straight to the canvas
   { pr: () => 1.25, shadow: 1024, dof: 12 },
+  { pr: (coarse) => (coarse ? 1.5 : 1.75), shadow: 1536, dof: 20 },
   { pr: (coarse) => (coarse ? 1.5 : 2), shadow: 2048, dof: 24 },
 ];
 function gpuTier(renderer) {
@@ -355,7 +358,7 @@ function gpuTier(renderer) {
   return 2;
 }
 function startLevel(renderer, lowPower) {
-  const forced = /[?&]quality=([012])/.exec(location.search);
+  const forced = /[?&]quality=([0-3])/.exec(location.search);
   if (forced) return { level: +forced[1], forced: true };
   let kept = null;
   try { kept = sessionStorage.getItem('hg-quality'); } catch {}

@@ -27,9 +27,10 @@ const loader = hero.querySelector('.loader');
 const loadBar = loader.querySelector('.bar-track span');
 const headline = hero.querySelector('.headline');
 const bar = document.querySelector('.bar');
-// phones and other low-power devices get the car with 1024 textures (the head script preloads the same choice)
-const MODEL_URL = new URL(window.__hgCar || (lowPower ? 'models/car-lite.glb' : pin.dataset.model || 'models/car.glb'), document.baseURI).href;
-const LITE = /-lite\.glb$/.test(MODEL_URL);
+// phones and other low-power devices get the car with 1024 textures, laptops and desktops the 1536 one, the
+// full car only with ?quality=3 (the head script picks and preloads the same choice)
+const MODEL_URL = new URL(window.__hgCar || (lowPower ? 'models/car-lite.glb' : 'models/car-mid.glb'), document.baseURI).href;
+const CAR_TIER = (/-(lite|mid)\.glb$/.exec(MODEL_URL) || [, ''])[1];
 
 // repeat visits get a shorter intro
 let repeat = false;
@@ -382,10 +383,10 @@ function startFooter(foot) {
     io.disconnect(); INPUT.forEach((t) => removeEventListener(t, poke));
     try {
       const { createHero } = await import('./scene.js');
-      const model = (n) => new URL(n, MODEL_URL).href;
+      const model = (n) => new URL(n, MODEL_URL).href, sfx = CAR_TIER ? '-' + CAR_TIER : '';
       const share = await heroBuilt; // draw with the hero's renderer when there is one
       foot3d = await createHero(cv, { footer: true, share, reducedMotion, lowPower, coarse, garage: startGarage({ lowPower }), modelUrl: MODEL_URL,
-        newCar: { base: model(`car-new${LITE ? '-lite' : ''}.webp`), mr: model(`car-new-mr${LITE ? '-lite' : ''}.webp`), n: model(`car-new-n${LITE ? '-lite' : ''}.webp`) } });
+        newCar: { base: model(`car-new${sfx}.webp`), mr: model(`car-new-mr${sfx}.webp`), n: model(`car-new-n${sfx}.webp`) } });
     } catch (err) { console.error('Footer 3D failed', err); cv.hidden = true; return; }
     cv.classList.add('ready');
     addEventListener('resize', () => foot3d.resize(), { passive: true });

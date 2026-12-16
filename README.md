@@ -83,6 +83,10 @@ The footer's car is the same model with its texture atlas repainted by `scripts/
 
     node scripts/make-new-car.mjs
 
+## Quality levels
+
+`scripts/make-lite.mjs` makes two lighter copies of the car and its repaint: `-lite` (1024 textures) for phones and other low-power devices, and `-mid` (1536 textures) for laptops and desktops. Rerun it after `pack-car.mjs` or `make-new-car.mjs`. `src/scene.js` QUALITY has four levels: 0 minimal, 1 phones, 2 the laptop/desktop default (pixel ratio up to 1.75, 1536 shadow map, 20 depth-of-field taps) and 3 the full look (pixel ratio 2, 2048 shadows, 24 taps, full car), which loads only with `?quality=3`. Slow frames step the level down for the visit.
+
 ## Booking form
 
 The form posts to the URL in its `data-endpoint` attribute (for example a Formspree or Basin form URL). It is empty for now, so the form asks visitors to phone instead.
