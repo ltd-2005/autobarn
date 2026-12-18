@@ -449,7 +449,7 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   if (!shared) {
     // a standalone footer uses shaders the hero already compiled on this device; reading back every
     // program's log waits for the GPU to finish compiling, which turned its build into one long freeze
-    // (the same goes for the hero in a production build: a compile error there falls back to the poster anyway)
+    // (the same for the hero in a production build: three only logs a compile error, so the check buys nothing there)
     if (footer || import.meta.env.PROD) renderer.debug.checkShaderErrors = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
