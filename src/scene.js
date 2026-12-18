@@ -449,7 +449,8 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
   if (!shared) {
     // a standalone footer uses shaders the hero already compiled on this device; reading back every
     // program's log waits for the GPU to finish compiling, which turned its build into one long freeze
-    if (footer) renderer.debug.checkShaderErrors = false;
+    // (the same goes for the hero in a production build: a compile error there falls back to the poster anyway)
+    if (footer || import.meta.env.PROD) renderer.debug.checkShaderErrors = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -556,13 +557,17 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
     if (off) show(front);
   }
   const focusAt = new THREE.Vector3();
-  function roomWithDof(taps) {
+  function dofTarget() {
     const d = gl.dof || (gl.dof = makeDof());
     renderer.getDrawingBufferSize(d.size);
     if (!d.rt) {
       d.rt = new THREE.WebGLRenderTarget(d.size.x, d.size.y, { type: THREE.HalfFloatType, samples: 0, // no MSAA: colour and depth must agree at the car's edge, or the blur picks up a fringe
         depthTexture: new THREE.DepthTexture(d.size.x, d.size.y, THREE.UnsignedIntType) });
     } else if (d.rt.width !== d.size.x || d.rt.height !== d.size.y) d.rt.setSize(d.size.x, d.size.y);
+    return d;
+  }
+  function roomWithDof(taps) {
+    const d = dofTarget();
     // the room is blurred without the car in it (the car still casts its shadow: that pass has its own
     // materials), so nothing of the car can bleed into the blur; the car is drawn sharp on top afterwards
     for (const m of carMats) { m.userData.dw ??= m.depthWrite; m.colorWrite = false; m.depthWrite = false; }
@@ -606,7 +611,17 @@ export async function createHero(canvas, { backCanvas = null, reducedMotion, onP
 
   let running = false, acc = 0, last = 0, raf = 0, visible = !shared, done = reducedMotion, simOn = false;
   pose(); frameCamera();
-  await renderer.compileAsync(scene, camera).catch(() => {});
+  // Compile every program the first frame will use before it is drawn, so that frame does not stall on
+  // shader compiles (where the browser compiles in parallel, this happens off the main thread). With depth of
+  // field the room is first drawn into a render target, and three builds a separate program for that (no tone
+  // mapping, linear output), so those are compiled with the target bound; then the blur pass itself.
+  const jobs = [renderer.compileAsync(scene, camera)];
+  if (QUALITY[gl.q.level].dof) {
+    const d = dofTarget(), prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(d.rt); jobs.push(renderer.compileAsync(scene, camera)); renderer.setRenderTarget(prev);
+    jobs.push(renderer.compileAsync(d.post, d.cam));
+  }
+  await Promise.all(jobs.map((j) => j.catch(() => {})));
   const textures = new Set();
   scene.traverse((o) => { if (o.material) for (const k of ['map', 'normalMap', 'bumpMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) if (o.material[k]) textures.add(o.material[k]); });
   for (const t of textures) { renderer.initTexture(t); await yieldNow(); }
